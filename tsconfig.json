@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["dividapublica/**/*.ts"]
+  "include": ["dividapublica/**/*.ts", "engine/**/*.ts", "whitelabels/**/*.ts"]
 }
