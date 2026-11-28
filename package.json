@@ -7,7 +7,10 @@
   "scripts": {
     "validate:dividapublica": "ts-node dividapublica/tests/validate-operation.ts",
     "test:money": "ts-node dividapublica/tests/money.test.ts",
-    "test:dust": "ts-node dividapublica/tests/dust.test.ts"
+    "test:dust": "ts-node dividapublica/tests/dust.test.ts",
+    "demo:wholesale-flow": "ts-node engine/src/demo/wholesale-flow.ts",
+    "test:engine": "ts-node engine/tests/engine-e2e.spec.ts",
+    "typecheck:engine-whitelabels": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
