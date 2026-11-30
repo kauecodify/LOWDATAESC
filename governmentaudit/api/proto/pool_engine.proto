@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package lowdataesc.governmentaudit.v1;
+
+// Motor de pool de credito FIDC — contrato gRPC de baixa latencia.
+// rules-compliance (interceptor de governanca) roda no caminho critico:
+// nenhuma transacao e gravada no core sem passar por ValidateTransaction.
+// Target de latencia: ValidateTransaction < 5ms p99, StreamPortfolio push < 50ms.
+
+service PoolEngine {
+  // Validacao de compliance no caminho critico (CB1-CB6) — chamada interna sincrona.
+  rpc ValidateTransaction(EngineEvent) returns (ComplianceVerdict);
+
+  // Processa transacao aprovada: aplica travas, atualiza estado (Redis/Event Sourcing).
+  rpc ProcessTransaction(EngineEvent) returns (TransactionResult);
+
+  // Cessao de carteira (rito Passos 1-4: lastro -> comite -> retencao BCB -> escrow).
+  rpc SubmitCessao(CessaoRequest) returns (CessaoResult);
+
+  // Veredito anti-Ponzi para liberacao de payout de rendimento (CB1/CB6).
+  rpc CheckPayout(PayoutCheckRequest) returns (PayoutVerdict);
+
+  // Streaming realtime do estado da carteira para participantes.
+  rpc StreamPortfolio(PortfolioSubscription) returns (stream PortfolioUpdated);
+}
+
+enum EventType {
+  EVENT_TYPE_UNSPECIFIED = 0;
+  CREDITO_CEDIDO = 1;
+  PAGAMENTO_PARCELA_LASTRO = 2;
+  PAGAMENTO_RENDIMENTO = 3;
+  NOVO_APORTE = 4;
+  TRANSFERENCIA_ESCROW = 5;
+}
+
+enum BreakerId {
+  BREAKER_UNSPECIFIED = 0;
+  CB1_RENTABILIDADE_IRREAL = 1;
+  CB2_LASTRO_INEXISTENTE = 2;
+  CB3_COMMINGLING = 3;
+  CB4_RETENCAO_INSUFICIENTE = 4;
+  CB5_RENTABILIDADE_FIXA = 5;
+  CB6_APORTE_FINANCIANDO_RENDIMENTO = 6;
+}
+
+enum BreakerState {
+  CLOSED = 0;
+  HALF_OPEN = 1;
+  OPEN = 2;
+}
+
+enum VerdictStatus {
+  APROVADO = 0;
+  REJEITADO = 1;
+  ALERTA_REGULATORIO = 2;
+}
+
+message EngineEvent {
+  string idempotency_key = 1;      // sha256(tenant|operation|nonce) — mesma regra do modulo offline/
+  string fund_id = 2;
+  string originador_cnpj = 3;
+  EventType event_type = 4;
+  int64 amount_cents = 5;          // inteiro em centavos (zero float, invariante I6)
+  string escrow_account = 6;
+  string destino_conta = 7;        // para CB3 (commingling)
+  string ativo_id = 8;             // para CB2 (lastro)
+  int64 ocorreu_em_ms = 9;
+}
+
+message ComplianceVerdict {
+  VerdictStatus status = 1;
+  BreakerId breaker_id = 2;        // BREAKER_UNSPECIFIED quando aprovado
+  string motivo = 3;
+  bool lastro_verificado = 4;
+  bool retencao_conforme = 5;
+  bool payout_coberto_por_inflow_real = 6;
+  int64 inflow_real_cents = 7;
+  int64 outflow_yield_cents = 8;
+  int32 ciclos_consecutivos_outflow_acima = 9;
+  string alerta_siscoaf_payload = 10; // JSON quando status = ALERTA_REGULATORIO
+  int64 validacao_ms = 11;            // budget: < 5ms
+}
+
+message TransactionResult {
+  string idempotency_key = 1;
+  bool aplicado = 2;
+  int64 aggregate_version = 3;     // lock otimista (CAS no Redis)
+  string estado_hash = 4;          // sha256 do estado materializado
+  ComplianceVerdict verdict = 5;
+}
+
+message CessaoRequest {
+  string originador_cnpj = 1;
+  string fund_id = 2;
+  int64 carteira_cents = 3;
+  int32 retencao_bps = 4;          // >= 1500 (baseline 15%)
+  int32 dias_retencao = 5;         // >= 90 (baseline)
+  repeated Ativo ativos = 6;
+  string idempotency_key = 7;
+}
+
+message Ativo {
+  string ativo_id = 1;
+  string registradora = 2;         // B3 | CERC | TAG
+  string status_registradora = 3;  // registrado | disponivel | nao_encontrado | ja_cedido
+  string documento_hash = 4;       // SHA-256 da NF/duplicata
+}
+
+message CessaoResult {
+  string cessao_id = 1;
+  string status = 2;               // PENDENTE_COMITE | APROVADA | TRAVADA_CB4 | REJEITADA_CB2
+  bool lastro_verificado = 3;
+  bool retencao_conforme = 4;
+  string trilha_hash = 5;          // registro WORM
+}
+
+message PayoutCheckRequest {
+  string fund_id = 1;
+  int64 payout_cents = 2;
+}
+
+message PayoutVerdict {
+  bool liberado = 1;
+  int64 inflow_real_cents = 2;
+  int64 outflow_cents = 3;
+  int32 ciclos_consecutivos_acima = 4;
+  BreakerId breaker_id = 5;
+  string status_motor = 6;         // OPERANTE | BLOQUEADO_POR_CIRCUIT_BREAKER
+}
+
+message PortfolioSubscription {
+  string fund_id = 1;
+}
+
+message PortfolioUpdated {
+  string event = 1;                // "PORTFOLIO_UPDATED"
+  int64 timestamp_ms = 2;
+  string fund_id = 3;
+  PortfolioMetrics metrics = 4;
+  int32 latency_ms = 5;            // budget: < 50ms
+}
+
+message PortfolioMetrics {
+  int64 total_assets_cents = 1;
+  int64 real_yield_today_cents = 2; // proveniente exclusivamente de INFLOW_REAL
+  int64 patrimonio_liquido_cents = 3;
+  int64 cota_senior_cents = 4;
+  int64 cota_subordinada_cents = 5; // retencao do originador (skin in the game)
+  int64 inflow_real_ciclo_cents = 6;
+  int64 outflow_yield_ciclo_cents = 7;
+}

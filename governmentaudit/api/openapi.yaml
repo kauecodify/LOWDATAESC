@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: LOWDATAESC Pool Engine — Governança e Compliance (governmentaudit)
+  version: 1.0.0
+  description: >
+    Contratos REST internos do motor de pool de crédito/FIDC. O interceptor de
+    compliance (rules-compliance) roda no caminho crítico antes de qualquer gravação
+    no core. Aritmética inteira em centavos. Endpoints de reguladores são assíncronos
+    (filas em background) e autenticados com e-CNPJ ICP-Brasil via mTLS.
+servers:
+  - url: https://api.lowdataesc.br/api/v1
+paths:
+  /pool/cessao:
+    post:
+      summary: Submete cessão de carteira ao FIDC (rito Passos 1–4)
+      operationId: submitCessao
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CessaoRequest'
+      responses:
+        '201':
+          description: Cessão aceita (sujeita à aprovação do Comitê)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CessaoResult'
+        '422':
+          description: Bloqueio de compliance (CB2/CB4) ou violação de SoD
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceBlock'
+  /pool/cessao/{cessaoId}/comite:
+    post:
+      summary: Registra deliberação do Comitê de Risco (veto/aprovação)
+      operationId: registrarDeliberacaoComite
+      parameters:
+        - name: cessaoId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComiteDeliberacao'
+      responses:
+        '200':
+          description: Deliberação registrada na trilha WORM
+  /yield/check-payout:
+    get:
+      summary: Verifica se o payout de rendimento pode ser liberado (CB1/CB6)
+      operationId: checkPayout
+      parameters:
+        - name: fundId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: payoutCents
+          in: query
+          required: true
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        '200':
+          description: Veredito anti-Ponzi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutVerdict'
+  /yield/relatorio-origem:
+    get:
+      summary: Relatório mensal de Origem de Rendimento (CVM/ANBIMA)
+      operationId: relatorioOrigemRendimento
+      parameters:
+        - name: competencia
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{2}$' }
+      responses:
+        '200':
+          description: Relatório canônico (JSON assinado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioOrigem'
+  /compliance/breakers:
+    get:
+      summary: Estado atual dos circuit breakers (CB1–CB6)
+      operationId: breakersState
+      responses:
+        '200':
+          description: Estado por breaker
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BreakerState'
+  /compliance/alerta-siscoaf:
+    post:
+      summary: Enfileira reporte de operação suspeita ao SISCOAF (≤ 24h)
+      operationId: reportarSiscoaf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiscoafAlerta'
+      responses:
+        '202':
+          description: Alerta enfileirado (background)
+components:
+  schemas:
+    CessaoRequest:
+      type: object
+      required: [originadorCnpj, fundId, carteiraCents, retencaoBps, diasRetencao, ativos, idempotencyKey]
+      properties:
+        originadorCnpj: { type: string }
+        fundId: { type: string }
+        carteiraCents: { type: integer, format: int64, minimum: 1 }
+        retencaoBps: { type: integer, minimum: 0, maximum: 10000 }
+        diasRetencao: { type: integer, minimum: 0 }
+        formaRetencao: { type: string, enum: [COTA_SUBORDINADA] }
+        ativos:
+          type: array
+          items:
+            type: object
+            required: [ativoId, registradora, statusRegistradora, documentoHash]
+            properties:
+              ativoId: { type: string }
+              registradora: { type: string, enum: [B3, CERC, TAG] }
+              statusRegistradora: { type: string, enum: [registrado, disponivel, nao_encontrado, ja_cedido] }
+              documentoHash: { type: string, description: SHA-256 da NF/duplicata }
+        idempotencyKey: { type: string }
+    CessaoResult:
+      type: object
+      properties:
+        cessaoId: { type: string }
+        status: { type: string, enum: [PENDENTE_COMITE, APROVADA, TRAVADA_CB4, REJEITADA_CB2] }
+        lastroVerificado: { type: boolean }
+        retencaoConforme: { type: boolean }
+        trilhaHash: { type: string }
+    ComiteDeliberacao:
+      type: object
+      required: [decisao, quorumExterno]
+      properties:
+        decisao: { type: string, enum: [APROVACAO, VETO, CONGELAMENTO] }
+        quorumExterno: { type: boolean, description: ao menos 1 voto externo favorável }
+        ataNumerada: { type: string }
+    ComplianceBlock:
+      type: object
+      properties:
+        breakerId: { type: string, enum: [CB1, CB2, CB3, CB4, CB5, CB6] }
+        motivo: { type: string }
+        eventoTrilha: { type: string }
+    PayoutVerdict:
+      type: object
+      required: [liberado, inflowRealCents, outflowCents]
+      properties:
+        liberado: { type: boolean }
+        inflowRealCents: { type: integer, format: int64 }
+        outflowCents: { type: integer, format: int64 }
+        ciclosConsecutivosAcima: { type: integer }
+        breakerId: { type: string, enum: [CB1, CB6] }
+        statusMotor: { type: string, enum: [OPERANTE, BLOQUEADO_POR_CIRCUIT_BREAKER] }
+    RelatorioOrigem:
+      type: object
+      description: Estrutura definida em docs/07-relatorio-origem-rendimento.md
+      properties:
+        competencia: { type: string }
+        fundoCnpj: { type: string }
+        inflowRealCents: { type: integer, format: int64 }
+        novosAportesCents: { type: integer, format: int64 }
+        aporteUsadoParaRendimentoCents: { type: integer, format: int64, maximum: 0 }
+        totalOutflowCents: { type: integer, format: int64 }
+        alertaCriticoPiramide: { type: boolean }
+        trilhaWormHeadHash: { type: string }
+    BreakerState:
+      type: object
+      properties:
+        id: { type: string, enum: [CB1, CB2, CB3, CB4, CB5, CB6] }
+        estado: { type: string, enum: [CLOSED, HALF_OPEN, OPEN] }
+        desde: { type: string, format: date-time }
+    SiscoafAlerta:
+      type: object
+      required: [operacao, fundo_cnpj, data_analise, inflow_lastro, outflow_investidores, novos_aportes, status_motor, motivo, acao_requerida]
+      properties:
+        operacao: { type: string, example: ALERTA_ANOMALIA_POOL }
+        fundo_cnpj: { type: string }
+        data_analise: { type: string, format: date }
+        inflow_lastro: { type: number, example: 150000.00 }
+        outflow_investidores: { type: number, example: 500000.00 }
+        novos_aportes: { type: number, example: 400000.00 }
+        status_motor: { type: string, example: BLOQUEADO_POR_CIRCUIT_BREAKER }
+        motivo: { type: string }
+        acao_requerida: { type: string, example: AUDITORIA_URGENTE_E_COMUNICACAO_COAF }
