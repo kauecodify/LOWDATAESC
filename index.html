@@ -1,370 +1,1915 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="LOWDATAESC v2 — Infraestrutura de Custódia Neutra, Split Fiscal Auditável e Yield sobre Ativos Ociosos.">
-    <title>LOWDATAESC v2 | Infraestrutura de Confiança</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <meta name="description" content="LOWDATAESC v2 — Infraestrutura de Custódia Neutra, Split Fiscal Auditável, Processo Offline e Yield sobre Ativos Ociosos.">
+    <title>LOWDATAESC v2.0 // MATRIX CUSTODY, OFFLINE SYNC &amp; ORBITAL TELEMETRY</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
-        :root {
-            --bg-primary: #F8FAFC;
-            --bg-secondary: #FFFFFF;
-            --bg-card: #FFFFFF;
-            --text-primary: #0F172A;
-            --text-secondary: #475569;
-            --text-muted: #94A3B8;
-            --border-color: #E2E8F0;
-            --accent-emerald: #10B981;
-            --accent-emerald-soft: #D1FAE5;
-            --accent-navy: #1E293B;
-            --font-body: 'Inter', system-ui, sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
+         :root {
+            --mx-primary: #00ff41;
+            --mx-bright: #7dff9b;
+            --mx-mid: #00c853;
+            --mx-dim: #007a29;
+            --mx-dark: #031a0a;
+            --mx-panel: #040d07;
+            --mx-elev: #08180e;
+            --mx-bg: #000401;
+            --mx-glow: rgba(0, 255, 65, 0.35);
+            --mx-glow-strong: rgba(0, 255, 65, 0.65);
+            --mx-text: #c8ffd4;
+            --mx-muted: #569e68;
+            --mx-faint: #295233;
+            --mx-border: #0f3b1c;
+            --mx-border-bright: #1f7a38;
         }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        body {
-            font-family: var(--font-body);
-            background-color: var(--bg-primary);
-            color: var(--text-primary);
-            line-height: 1.6;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.025em; color: var(--text-primary); }
-        .mono { font-family: var(--font-mono); }
-        .text-emerald { color: var(--accent-emerald); }
-        .text-muted { color: var(--text-muted); }
-
-        .container { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
-        section { padding: 5rem 0; }
-
-        .navbar {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-            background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border-color);
-        }
-        .nav-container {
-            max-width: 1200px; margin: 0 auto; padding: 1rem 1.5rem;
-            display: flex; justify-content: space-between; align-items: center;
-        }
-        .logo { font-weight: 700; font-size: 1.1rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem; }
-        .logo-badge { 
-            background: var(--accent-navy); color: white; font-size: 0.65rem; 
-            padding: 2px 6px; border-radius: 4px; font-family: var(--font-mono); 
-        }
-        .nav-links { display: flex; gap: 2rem; list-style: none; }
-        .nav-links a { 
-            text-decoration: none; color: var(--text-secondary); font-size: 0.9rem; font-weight: 500; 
-            transition: color 0.2s;
-        }
-        .nav-links a:hover { color: var(--text-primary); }
-        .btn-primary {
-            background: var(--accent-navy); color: white; padding: 0.6rem 1.2rem;
-            border-radius: 6px; text-decoration: none; font-size: 0.9rem; font-weight: 500;
-            transition: background 0.2s;
-        }
-        .btn-primary:hover { background: #0F172A; }
-
-        .hero { padding-top: 10rem; padding-bottom: 5rem; text-align: center; }
-        .hero-badge {
-            display: inline-flex; align-items: center; gap: 0.5rem;
-            background: var(--accent-emerald-soft); color: #065F46;
-            padding: 0.4rem 1rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;
-            margin-bottom: 1.5rem;
-        }
-        .hero-badge .dot { width: 8px; height: 8px; background: var(--accent-emerald); border-radius: 50%; }
-        .hero h1 { font-size: clamp(2.5rem, 5vw, 3.5rem); line-height: 1.1; margin-bottom: 1.5rem; }
-        .hero p { font-size: 1.1rem; color: var(--text-secondary); max-width: 700px; margin: 0 auto 2rem; }
-        .hero-actions { display: flex; gap: 1rem; justify-content: center; }
-        .btn-secondary {
-            background: white; color: var(--text-primary); border: 1px solid var(--border-color);
-            padding: 0.6rem 1.2rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; font-weight: 500;
-        }
-
-        .stats-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 1.5rem; margin-top: 4rem; padding: 2rem; background: white;
-            border: 1px solid var(--border-color); border-radius: 12px;
-        }
-        .stat-item { text-align: center; }
-        .stat-value { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; color: var(--text-primary); }
-        .stat-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.25rem; }
-
-        .dashboard-section { background: white; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
-        .dashboard-header { margin-bottom: 2rem; }
-        .dashboard-header h2 { font-size: 1.8rem; margin-bottom: 0.5rem; }
         
-        .yield-counter-box {
-            background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 12px;
-            padding: 2rem; text-align: center; margin-bottom: 2rem;
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
-        .yield-counter-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
-        .yield-counter-value { 
-            font-family: var(--font-mono); font-size: 2.5rem; font-weight: 700; 
-            color: var(--accent-emerald); margin: 0.5rem 0; 
+        
+        html {
+            scroll-behavior: smooth;
         }
-
-        .table-wrapper { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; margin-bottom: 2rem; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-        th { 
-            text-align: left; padding: 1rem; background: var(--bg-primary); 
-            color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border-color); 
-            font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--mx-bg);
+            color: var(--mx-text);
+            font-size: 13px;
+            line-height: 1.55;
+            overflow-x: hidden;
         }
-        td { padding: 1rem; border-bottom: 1px solid var(--border-color); color: var(--text-primary); }
-        tr:last-child td { border-bottom: none; }
-        tr:hover td { background: var(--bg-primary); }
-        .status-badge {
-            display: inline-flex; align-items: center; gap: 0.4rem;
-            background: var(--accent-emerald-soft); color: #065F46;
-            padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;
-        }
-        .status-badge::before { content: ''; width: 6px; height: 6px; background: var(--accent-emerald); border-radius: 50%; }
-
-        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; }
-        .chart-card { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; }
-        .chart-card h4 { font-size: 1rem; margin-bottom: 1rem; color: var(--text-secondary); }
-
-        .engine-preview {
-            background: var(--accent-navy); color: white; border-radius: 12px; padding: 2rem; margin-top: 2rem;
-        }
-        .engine-preview h3 { color: white; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
-        .code-block {
-            background: rgba(0,0,0,0.3); border-radius: 8px; padding: 1rem;
-            font-family: var(--font-mono); font-size: 0.8rem; color: #A5F3FC; overflow-x: auto;
-        }
-
-        footer { background: white; border-top: 1px solid var(--border-color); padding: 3rem 0; margin-top: 4rem; }
-        .footer-content { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
-        .footer-text { font-size: 0.85rem; color: var(--text-muted); }
-
-        .watermark {
+        
+        body::before {
+            content: '';
             position: fixed;
-            bottom: 24px;
-            right: 24px;
-            font-family: var(--font-mono);
-            font-size: 0.7rem;
-            color: var(--text-primary);
-            opacity: 0.15;
+            inset: 0;
+            background-image: linear-gradient(to right, rgba(0, 255, 65, 0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(0, 255, 65, 0.03) 1px, transparent 1px);
+            background-size: 32px 32px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient( 0deg, rgba(0, 0, 0, 0.28) 0px, rgba(0, 0, 0, 0.28) 1px, transparent 1px, transparent 3px);
             pointer-events: none;
             z-index: 9999;
-            letter-spacing: 0.05em;
+            opacity: 0.45;
+        }
+        
+        .wrap {
+            position: relative;
+            z-index: 2;
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 0 1.25rem;
+        }
+        
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .text-bright {
+            color: var(--mx-bright);
+        }
+        
+        .text-mid {
+            color: var(--mx-mid);
+        }
+        
+        .text-muted {
+            color: var(--mx-muted);
+        }
+        /* TOP TELEMETRY BAR + NAV */
+        
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 900;
+            background: rgba(0, 6, 2, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--mx-border-bright);
+        }
+        
+        .sys-ticker {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.5rem;
+            padding: 0.4rem 1.25rem;
+            background: var(--mx-dark);
+            border-bottom: 1px solid var(--mx-border);
+            font-size: 0.68rem;
+            color: var(--mx-muted);
+        }
+        
+        .sys-ticker span strong {
+            color: var(--mx-primary);
+            font-weight: 500;
+        }
+        
+        .nav-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.85rem 1.25rem;
+            max-width: 1380px;
+            margin: 0 auto;
+        }
+        
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            text-decoration: none;
+            color: var(--mx-primary);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.05rem;
+            letter-spacing: 1px;
+            text-shadow: 0 0 10px var(--mx-glow);
+        }
+        
+        .brand-tag {
+            font-size: 0.65rem;
+            padding: 0.15rem 0.45rem;
+            border: 1px solid var(--mx-primary);
+            color: var(--mx-bright);
+            background: rgba(0, 255, 65, 0.08);
+        }
+        
+        .brand::after {
+            content: '█';
+            font-size: 0.85rem;
+            animation: pulseCursor 1s steps(1) infinite;
+        }
+        
+        @keyframes pulseCursor {
+            0%,
+            49% {
+                opacity: 1;
+            }
+            50%,
+            100% {
+                opacity: 0;
+            }
+        }
+        
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+        
+        .nav-menu a {
+            text-decoration: none;
+            color: var(--mx-text);
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            padding: 0.38rem 0.65rem;
+            border: 1px solid var(--mx-border);
+            background: var(--mx-panel);
+            transition: all 0.15s;
+        }
+        
+        .nav-menu a:hover {
+            border-color: var(--mx-primary);
+            color: var(--mx-primary);
+            box-shadow: inset 0 0 10px rgba(0, 255, 65, 0.12);
+        }
+        
+        .btn-mx {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.55rem 1rem;
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid var(--mx-primary);
+            color: var(--mx-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        
+        .btn-mx:hover {
+            background: var(--mx-primary);
+            color: #000;
+            box-shadow: 0 0 18px var(--mx-glow-strong);
+            font-weight: 600;
+        }
+        
+        .btn-mx-ghost {
+            background: var(--mx-panel);
+            border-color: var(--mx-border-bright);
+            color: var(--mx-text);
+        }
+        
+        .btn-mx-ghost:hover {
+            background: var(--mx-elev);
+            color: var(--mx-bright);
+            border-color: var(--mx-primary);
+        }
+        /* HERO ASSIMÉTRICO */
+        
+        .hero-band {
+            position: relative;
+            padding: 2.25rem 0 2.75rem;
+            border-bottom: 1px solid var(--mx-border-bright);
+            overflow: hidden;
+        }
+        
+        #matrix-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.18;
+            z-index: 0;
+        }
+        
+        .hero-layout {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+            align-items: stretch;
+        }
+        
+        .hero-main {
+            grid-column: span 7;
+            background: rgba(4, 13, 7, 0.92);
+            border: 1px solid var(--mx-border-bright);
+            padding: 2rem;
+            box-shadow: 0 0 28px rgba(0, 255, 65, 0.06);
+        }
+        
+        .hero-side {
+            grid-column: span 5;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            gap: 1.25rem;
+        }
+        
+        .kicker {
+            display: inline-block;
+            font-size: 0.72rem;
+            color: var(--mx-primary);
+            background: var(--mx-dark);
+            border: 1px solid var(--mx-dim);
+            padding: 0.3rem 0.65rem;
+            margin-bottom: 1rem;
+            letter-spacing: 0.6px;
+        }
+        
+        .hero-main h1 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: clamp(1.8rem, 3.4vw, 2.7rem);
+            font-weight: 400;
+            line-height: 1.15;
+            color: var(--mx-primary);
+            text-shadow: 0 0 18px var(--mx-glow);
+            margin-bottom: 1rem;
+        }
+        
+        .hero-main p {
+            color: var(--mx-text);
+            font-size: 0.86rem;
+            margin-bottom: 1.5rem;
+            max-width: 68ch;
+        }
+        
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            margin-bottom: 1.75rem;
+        }
+        
+        .kpi-matrix {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+        
+        .kpi-cell {
+            background: var(--mx-bg);
+            border: 1px solid var(--mx-border);
+            padding: 0.85rem 1rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        
+        .kpi-cell .k-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.64rem;
+            color: var(--mx-muted);
+            text-transform: uppercase;
+            margin-bottom: 0.3rem;
+        }
+        
+        .kpi-cell .k-val {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.35rem;
+            color: var(--mx-primary);
+            text-shadow: 0 0 10px var(--mx-glow);
+        }
+        
+        .kpi-cell .k-sub {
+            font-size: 0.68rem;
+            color: var(--mx-mid);
+            margin-top: 0.15rem;
+        }
+        
+        .yield-spotlight {
+            background: rgba(4, 13, 7, 0.95);
+            border: 1px solid var(--mx-primary);
+            padding: 1.4rem;
+            box-shadow: inset 0 0 22px rgba(0, 255, 65, 0.08);
+        }
+        
+        .yield-spotlight .ys-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--mx-muted);
+            margin-bottom: 0.35rem;
+        }
+        
+        .yield-spotlight .ys-amount {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: clamp(1.5rem, 2.5vw, 2.15rem);
+            color: var(--mx-primary);
+            text-shadow: 0 0 16px var(--mx-glow-strong);
+            margin-bottom: 0.4rem;
+        }
+        
+        .yield-spotlight .ys-meta {
+            font-size: 0.72rem;
+            color: var(--mx-bright);
+            border-top: 1px dashed var(--mx-border-bright);
+            padding-top: 0.55rem;
+            margin-top: 0.55rem;
+        }
+        
+        .live-feed-box {
+            background: rgba(4, 13, 7, 0.94);
+            border: 1px solid var(--mx-border-bright);
+            padding: 1.25rem 1.4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        
+        .feed-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--mx-primary);
+            border-bottom: 1px solid var(--mx-border);
+            padding-bottom: 0.45rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .feed-line {
+            font-size: 0.71rem;
+            color: var(--mx-muted);
+            border-left: 2px solid var(--mx-mid);
+            padding-left: 0.6rem;
+        }
+        
+        .feed-line strong {
+            color: var(--mx-bright);
+            font-weight: 500;
+        }
+        /* SEÇÕES E CABEÇALHOS */
+        
+        .module-section {
+            padding: 2.75rem 0;
+            border-bottom: 1px solid var(--mx-border-bright);
+        }
+        
+        .module-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.85rem;
+            border-bottom: 1px solid var(--mx-border);
+        }
+        
+        .module-head h2 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: clamp(1.25rem, 2.3vw, 1.75rem);
+            font-weight: 400;
+            color: var(--mx-primary);
+            text-shadow: 0 0 12px var(--mx-glow);
+        }
+        
+        .module-head p {
+            color: var(--mx-muted);
+            font-size: 0.78rem;
+            max-width: 66ch;
+        }
+        
+        .module-code {
+            font-size: 0.7rem;
+            padding: 0.3rem 0.6rem;
+            background: var(--mx-dark);
+            border: 1px solid var(--mx-border-bright);
+            color: var(--mx-bright);
+        }
+        
+        .panel {
+            background: var(--mx-panel);
+            border: 1px solid var(--mx-border-bright);
+            padding: 1.25rem;
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.9rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--mx-border);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.82rem;
+            color: var(--mx-primary);
+        }
+        /* GRID DE SATÉLITE EM MOVIMENTO (8 COL CANVAS + 4 COL TELEMETRIA) */
+        
+        .sat-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+            align-items: stretch;
+        }
+        
+        .sat-canvas-col {
+            grid-column: span 8;
+        }
+        
+        .sat-telemetry-col {
+            grid-column: span 4;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        
+        .sat-stage {
+            position: relative;
+            background: var(--mx-bg);
+            border: 1px solid var(--mx-border-bright);
+            overflow: hidden;
+        }
+        
+        #satellite-canvas {
+            display: block;
+            width: 100%;
+            height: 360px;
+        }
+        
+        .sat-hud-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--mx-border);
+            border-top: 1px solid var(--mx-border-bright);
+        }
+        
+        .sat-hud-cell {
+            background: var(--mx-dark);
+            padding: 0.65rem 0.75rem;
+        }
+        
+        .sat-hud-cell .h-lbl {
+            font-size: 0.6rem;
+            color: var(--mx-muted);
             text-transform: uppercase;
         }
-
-        @media (max-width: 768px) {
-            .nav-links { display: none; }
-            .hero h1 { font-size: 2rem; }
-            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+        
+        .sat-hud-cell .h-val {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--mx-primary);
+            margin-top: 0.15rem;
+        }
+        
+        .sat-node-card {
+            background: var(--mx-bg);
+            border: 1px solid var(--mx-border);
+            border-left: 3px solid var(--mx-primary);
+            padding: 0.85rem 1rem;
+        }
+        
+        .sat-node-card h3 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.88rem;
+            font-weight: 400;
+            color: var(--mx-primary);
+            margin-bottom: 0.3rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .sat-node-card p {
+            font-size: 0.73rem;
+            color: var(--mx-muted);
+        }
+        /* GRID DO PROCESSO OFFLINE (4 COLUNAS DE FLUXO + FAIXA TÉCNICA) */
+        
+        .offline-steps-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        
+        .offline-step {
+            background: var(--mx-panel);
+            border: 1px solid var(--mx-border-bright);
+            padding: 1.15rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 0.65rem;
+        }
+        
+        .step-badge-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.66rem;
+            color: var(--mx-mid);
+        }
+        
+        .step-num {
+            padding: 0.15rem 0.45rem;
+            border: 1px solid var(--mx-primary);
+            color: var(--mx-primary);
+            background: var(--mx-dark);
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        .offline-step h3 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.92rem;
+            font-weight: 400;
+            color: var(--mx-bright);
+        }
+        
+        .offline-step p {
+            font-size: 0.75rem;
+            color: var(--mx-muted);
+        }
+        
+        .offline-spec {
+            font-size: 0.69rem;
+            color: var(--mx-primary);
+            border-top: 1px dashed var(--mx-border);
+            padding-top: 0.55rem;
+        }
+        
+        .offline-bottom-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+        }
+        
+        .offline-queue-col {
+            grid-column: span 7;
+        }
+        
+        .offline-guarantees-col {
+            grid-column: span 5;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        /* GRID DE PRODUTOS ESPECÍFICOS DO PROJETO */
+        
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.15rem;
+        }
+        
+        .product-card {
+            background: var(--mx-panel);
+            border: 1px solid var(--mx-border-bright);
+            padding: 1.3rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 0.85rem;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        
+        .product-card:hover {
+            border-color: var(--mx-primary);
+            background: var(--mx-elev);
+        }
+        
+        .product-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .product-sku {
+            font-size: 0.64rem;
+            padding: 0.15rem 0.5rem;
+            background: var(--mx-dark);
+            border: 1px solid var(--mx-dim);
+            color: var(--mx-primary);
+            text-transform: uppercase;
+        }
+        
+        .product-state {
+            font-size: 0.64rem;
+            color: var(--mx-bright);
+        }
+        
+        .product-card h3 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.98rem;
+            font-weight: 400;
+            color: var(--mx-primary);
+            margin-bottom: 0.35rem;
+        }
+        
+        .product-card p {
+            font-size: 0.75rem;
+            color: var(--mx-muted);
+        }
+        
+        .product-specs {
+            list-style: none;
+            border-top: 1px solid var(--mx-border);
+            padding-top: 0.65rem;
+            font-size: 0.71rem;
+            color: var(--mx-text);
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+        
+        .product-specs li::before {
+            content: '▸ ';
+            color: var(--mx-primary);
+        }
+        /* GRID DE CUSTÓDIA */
+        
+        .custody-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+            align-items: start;
+        }
+        
+        .custody-table-col {
+            grid-column: span 8;
+        }
+        
+        .custody-charts-col {
+            grid-column: span 4;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+        
+        .table-wrap {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+        }
+        
+        th {
+            background: var(--mx-dark);
+            color: var(--mx-primary);
+            font-family: 'Share Tech Mono', monospace;
+            font-weight: 400;
+            text-transform: uppercase;
+            font-size: 0.68rem;
+            letter-spacing: 0.6px;
+            padding: 0.75rem 0.7rem;
+            border: 1px solid var(--mx-border);
+            text-align: left;
+        }
+        
+        td {
+            padding: 0.75rem 0.7rem;
+            border: 1px solid var(--mx-border);
+            color: var(--mx-text);
+            vertical-align: middle;
+        }
+        
+        tr:hover td {
+            background: var(--mx-elev);
+        }
+        
+        .mx-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.22rem 0.55rem;
+            font-size: 0.68rem;
+            background: var(--mx-dark);
+            border: 1px solid var(--mx-primary);
+            color: var(--mx-primary);
+            white-space: nowrap;
+        }
+        
+        .mx-badge::before {
+            content: '●';
+            font-size: 0.55rem;
+            color: var(--mx-primary);
+        }
+        /* MOTORES & COMPLIANCE */
+        
+        .engines-compliance-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+        }
+        
+        .engine-col {
+            grid-column: span 7;
+        }
+        
+        .compliance-col {
+            grid-column: span 5;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        
+        .code-terminal {
+            background: var(--mx-bg);
+            border: 1px solid var(--mx-border-bright);
+            padding: 1.15rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--mx-primary);
+            overflow-x: auto;
+            white-space: pre;
+            line-height: 1.65;
+            box-shadow: inset 0 0 20px rgba(0, 255, 65, 0.05);
+        }
+        
+        .rule-card {
+            background: var(--mx-panel);
+            border: 1px solid var(--mx-border-bright);
+            border-left: 4px solid var(--mx-primary);
+            padding: 1rem 1.15rem;
+        }
+        
+        .rule-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.4rem;
+        }
+        
+        .rule-card h3 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.92rem;
+            font-weight: 400;
+            color: var(--mx-primary);
+        }
+        
+        .rule-tag {
+            font-size: 0.64rem;
+            padding: 0.12rem 0.45rem;
+            border: 1px solid var(--mx-mid);
+            color: var(--mx-bright);
+            background: var(--mx-dark);
+        }
+        
+        .rule-card p {
+            font-size: 0.76rem;
+            color: var(--mx-muted);
+        }
+        
+        .matrix-strip {
+            margin-top: 1.25rem;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.85rem;
+        }
+        
+        .strip-box {
+            background: var(--mx-dark);
+            border: 1px solid var(--mx-border);
+            padding: 0.85rem 1rem;
+        }
+        
+        .strip-box .s-code {
+            font-size: 0.65rem;
+            color: var(--mx-mid);
+            text-transform: uppercase;
+        }
+        
+        .strip-box .s-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.88rem;
+            color: var(--mx-bright);
+            margin: 0.2rem 0;
+        }
+        
+        .strip-box .s-desc {
+            font-size: 0.72rem;
+            color: var(--mx-muted);
+        }
+        /* SANDBOX FORM */
+        
+        .sandbox-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+        }
+        
+        .sandbox-info {
+            grid-column: span 5;
+            background: var(--mx-panel);
+            border: 1px solid var(--mx-border-bright);
+            padding: 1.5rem;
+        }
+        
+        .sandbox-form-box {
+            grid-column: span 7;
+            background: var(--mx-panel);
+            border: 1px solid var(--mx-primary);
+            padding: 1.5rem;
+        }
+        
+        .sandbox-info h3,
+        .sandbox-form-box h3 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.95rem;
+            font-weight: 400;
+            color: var(--mx-primary);
+            margin-bottom: 0.85rem;
+            padding-bottom: 0.45rem;
+            border-bottom: 1px solid var(--mx-border);
+        }
+        
+        .sandbox-info p {
+            font-size: 0.78rem;
+            color: var(--mx-text);
+            margin-bottom: 0.8rem;
+        }
+        
+        .sandbox-info strong {
+            color: var(--mx-primary);
+        }
+        
+        .form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.85rem;
+        }
+        
+        .field {
+            margin-bottom: 0.9rem;
+        }
+        
+        .field label {
+            display: block;
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            color: var(--mx-muted);
+            margin-bottom: 0.35rem;
+        }
+        
+        .field input,
+        .field textarea {
+            width: 100%;
+            padding: 0.65rem 0.8rem;
+            background: var(--mx-bg);
+            border: 1px solid var(--mx-border-bright);
+            color: var(--mx-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+        
+        .field input:focus,
+        .field textarea:focus {
+            outline: none;
+            border-color: var(--mx-primary);
+            box-shadow: 0 0 0 1px var(--mx-primary);
+        }
+        
+        .field textarea {
+            min-height: 82px;
+            resize: vertical;
+        }
+        /* FOOTER */
+        
+        footer {
+            background: var(--mx-dark);
+            border-top: 1px solid var(--mx-border-bright);
+            padding: 1.5rem 0 3.25rem;
+        }
+        
+        .footer-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.74rem;
+            color: var(--mx-muted);
+        }
+        
+        .footer-bar strong {
+            color: var(--mx-primary);
+        }
+        
+        .watermark {
+            position: fixed;
+            bottom: 10px;
+            right: 18px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            color: var(--mx-primary);
+            opacity: 0.25;
+            pointer-events: none;
+            z-index: 9998;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        
+        @media (max-width: 1120px) {
+            .products-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .offline-steps-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 1024px) {
+            .hero-main,
+            .hero-side,
+            .sat-canvas-col,
+            .sat-telemetry-col,
+            .offline-queue-col,
+            .offline-guarantees-col,
+            .custody-table-col,
+            .custody-charts-col,
+            .engine-col,
+            .compliance-col,
+            .sandbox-info,
+            .sandbox-form-box {
+                grid-column: span 12;
+            }
+            .matrix-strip,
+            .sat-hud-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 640px) {
+            .nav-menu {
+                display: none;
+            }
+            .kpi-matrix,
+            .matrix-strip,
+            .form-row-2,
+            .products-grid,
+            .offline-steps-grid,
+            .sat-hud-bar {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
+
 <body>
 
     <div class="watermark">laboratory of k by rocknewventure</div>
 
-    <nav class="navbar">
-        <div class="nav-container">
-            <div class="logo">LOWDATAESC <span class="logo-badge">v2.0</span></div>
-            <ul class="nav-links">
-                <li><a href="#dashboard">Painel de Custódia</a></li>
-                <li><a href="#engines">Motores de Decisão</a></li>
-                <li><a href="#compliance">Compliance PQC</a></li>
-                <li><a href="#contact" class="btn-primary">Solicitar Sandbox</a></li>
+    <div class="topbar" id="mainHeader">
+        <div class="sys-ticker">
+            <span>NODE: <strong>LOWDATAESC-BR-SP01</strong></span>
+            <span>BENCHMARK: <strong>100% CDI (13,65% A.A. / 252 DU)</strong></span>
+            <span>OFFLINE_SYNC: <strong>EDGE-CHAIN + NONCE-GUARD</strong></span>
+            <span>SAT_LINK: <strong>LEO-RELAY-04 // ACTIVE</strong></span>
+        </div>
+        <div class="nav-row">
+            <a href="#" class="brand">LOWDATAESC <span class="brand-tag">v2.0</span></a>
+            <ul class="nav-menu">
+                <li><a href="#satellite-grid">01. Satélite</a></li>
+                <li><a href="#offline-grid">02. Processo Offline</a></li>
+                <li><a href="#products-grid">03. Produtos</a></li>
+                <li><a href="#dashboard">04. Custódia</a></li>
+                <li><a href="#engines">05. Motores</a></li>
+                <li><a href="#contact">06. Sandbox</a></li>
             </ul>
+            <a href="https://forms.gle/TPqAhvv5XWrjaJMi6" class="btn-mx">[+] Solicitar Sandbox</a>
         </div>
-    </nav>
+    </div>
 
-    <section class="hero">
-        <div class="container">
-            <div class="hero-badge"><span class="dot"></span> Sistema Operacional • Reforma Fiscal Ready</div>
-            <h1>Custódia Neutra, Split Auditável<br>e Yield sobre Ativos Ociosos.</h1>
-            <p>A infraestrutura de confiança que transforma a complexidade da Reforma Tributária e a governança de dados em ativos financeiros produtivos e juridicamente blindados.</p>
-            <div class="hero-actions">
-                <a href="#dashboard" class="btn-primary">Ver Demonstração ao Vivo</a>
-                <a href="#engines" class="btn-secondary">Explorar Motores de Decisão</a>
-            </div>
+    <main>
+        <!-- HERO ASSIMÉTRICO -->
+        <section class="hero-band">
+            <canvas id="matrix-canvas"></canvas>
+            <div class="wrap">
+                <div class="hero-layout">
+                    <div class="hero-main">
+                        <div class="kicker">SYS_BOOT // CUSTÓDIA NEUTRA • OFFLINE SYNC • PRODUTOS &amp; YIELD COMPOSTO</div>
+                        <h1>Custódia Neutra, Split Auditável<br><span class="text-bright">e Yield sobre Ativos Ociosos.</span></h1>
+                        <p>A infraestrutura de confiança que transforma a complexidade da <strong>Reforma Tributária</strong>, a operação <strong>offline na borda</strong> e a governança de dados em ativos financeiros produtivos e juridicamente blindados.</p>
 
-            <div class="stats-grid">
-                <div class="stat-item">
-                    <div class="stat-value mono">100%</div>
-                    <div class="stat-label">Segregação de Ativos</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-value mono text-emerald">PQC</div>
-                    <div class="stat-label">Criptografia NIST</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-value mono">&lt; 50ms</div>
-                    <div class="stat-label">Latência de Validação</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-value mono">WORM</div>
-                    <div class="stat-label">Auditoria Imutável</div>
-                </div>
-            </div>
-        </div>
-    </section>
+                        <div class="hero-actions">
+                            <a href="#satellite-grid" class="btn-mx">&gt;_ Grid Satélite</a>
+                            <a href="#offline-grid" class="btn-mx btn-mx-ghost">&gt;_ Fluxo Offline</a>
+                            <a href="#products-grid" class="btn-mx btn-mx-ghost">&gt;_ Produtos do Projeto</a>
+                            <a href="#dashboard" class="btn-mx btn-mx-ghost">&gt;_ Custódia &amp; Yield</a>
+                        </div>
 
-    <section class="dashboard-section" id="dashboard">
-        <div class="container">
-            <div class="dashboard-header">
-                <h2>Painel de Custódia e Yield em Tempo Real</h2>
-                <p class="text-muted">Simulação de pool de transição fiscal com retroalimentação composta. Rendimentos recalculados pro-rata sobre o saldo acumulado.</p>
-            </div>
+                        <div class="kpi-matrix">
+                            <div class="kpi-cell">
+                                <div class="k-top"><span>SEGREGAÇÃO</span><span>[100%]</span></div>
+                                <div class="k-val">100%</div>
+                                <div class="k-sub">Segregação de Ativos por Subledger</div>
+                            </div>
+                            <div class="kpi-cell">
+                                <div class="k-top"><span>CRITOGRAFIA</span><span>[NIST-PQC]</span></div>
+                                <div class="k-val">PQC</div>
+                                <div class="k-sub">Criptografia Pós-Quântica Ativa</div>
+                            </div>
+                            <div class="kpi-cell">
+                                <div class="k-top"><span>EXECUÇÃO</span><span>[REAL-TIME]</span></div>
+                                <div class="k-val">&lt; 50ms</div>
+                                <div class="k-sub">Latência de Validação de Invariantes</div>
+                            </div>
+                            <div class="kpi-cell">
+                                <div class="k-top"><span>AUDITORIA</span><span>[APPEND-ONLY]</span></div>
+                                <div class="k-val">WORM</div>
+                                <div class="k-sub">Trilha Imutável Verificável</div>
+                            </div>
+                        </div>
+                    </div>
 
-            <div class="yield-counter-box">
-                <div class="yield-counter-label">Rendimento Total Acumulado no Pool (Composto)</div>
-                <div class="yield-counter-value" id="totalYieldCounter">R$ 0,00</div>
-                <div class="text-muted" style="font-size: 0.8rem;">Atualização contínua • Base: 100% do CDI (13,65% a.a.) • Juros sobre Juros Ativos</div>
-            </div>
+                    <div class="hero-side">
+                        <div class="yield-spotlight">
+                            <div class="ys-label">Rendimento Total Acumulado no Pool (Composto)</div>
+                            <div class="ys-amount" id="totalYieldCounter">R$ 0,00</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">Simulação de pool de transição fiscal com retroalimentação composta pro-rata.</div>
+                            <div class="ys-meta">
+                                Base: <strong>100% do CDI (13,65% a.a.)</strong> • Juros sobre Juros Ativos • 252 dias úteis
+                            </div>
+                        </div>
 
-            <div class="table-wrapper">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Entidade / Subledger</th>
-                            <th>Tipo de Ativo</th>
-                            <th class="mono" style="text-align: right;">Patrimônio Base (R$)</th>
-                            <th class="mono" style="text-align: right;">Yield Acumulado (R$)</th>
-                            <th>Participação</th>
-                            <th>Status de Compliance</th>
-                        </tr>
-                    </thead>
-                    <tbody id="accountsTableBody"></tbody>
-                </table>
-            </div>
-
-            <div class="charts-grid">
-                <div class="chart-card">
-                    <h4>Yield Acumulado por Entidade (Retroalimentado)</h4>
-                    <canvas id="yieldBarChart"></canvas>
-                </div>
-                <div class="chart-card">
-                    <h4>Distribuição do Pool de Custódia (%)</h4>
-                    <canvas id="depositPieChart"></canvas>
+                        <div class="live-feed-box">
+                            <div class="feed-title">
+                                <span>TELEMETRIA_DO_POOL.LOG</span>
+                                <span class="text-bright">LIVE</span>
+                            </div>
+                            <div class="feed-line"><strong>[OFFLINE_CHAIN]</strong> Lote assinado localmente com <code>nonce</code> monotônico e <code>prev_tx_sha256</code>.</div>
+                            <div class="feed-line"><strong>[SAT_RELAY]</strong> Janela de telemetria orbital sincronizando checkpoints de auditoria.</div>
+                            <div class="feed-line"><strong>[YIELD_LOOP]</strong> Capitalização contínua aplicada sobre principal + yield acumulado.</div>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="engines">
-        <div class="container">
-            <h2 style="margin-bottom: 1rem;">Motores de Decisão Automatizados</h2>
-            <p class="text-muted" style="margin-bottom: 2rem;">Cada operação é avaliada por regras de negócio imutáveis antes de qualquer execução.</p>
-            
-            <div class="engine-preview">
-                <h3>⚙️ Motor de Decisão 01: Auditoria de Invariantes Fiscais</h3>
-                <div class="code-block">
-if (Valor_CBS + Valor_IBS + Valor_Retido === Valor_Total_Transacao) {
-    if (ValidarAssinaturaPQC(Origem) === TRUE) {
-        ExecutarAlocacaoSubledger();
-        GerarHashImutavel("AUDIT_OK");
-        AtivarRetroalimentacaoYield();
-    } else {
-        BloquearTransacao("FALHA_ASSINATURA_PQC");
-    }
-} else {
-    BloquearTransacao("ANOMALIA_SPLIT_INVARIANTE");
-    NotificarPainelAuditorTCU();
-}
+        <!-- 01. GRID DE SATÉLITE EM MOVIMENTO -->
+        <section class="module-section" id="satellite-grid">
+            <div class="wrap">
+                <div class="module-head">
+                    <div>
+                        <h2>Grid de Satélite em Movimento &amp; Enlace de Telemetria</h2>
+                        <p>Rastreamento orbital simulado em tempo real com varredura de setor, arco de comunicação e sincronização de pacotes para nós remotos ou em baixa conectividade.</p>
+                    </div>
+                    <span class="module-code">MOD_SAT // ORBITAL_TRACKER_V2</span>
+                </div>
+
+                <div class="sat-grid">
+                    <div class="sat-canvas-col">
+                        <div class="sat-stage">
+                            <canvas id="satellite-canvas"></canvas>
+                            <div class="sat-hud-bar">
+                                <div class="sat-hud-cell">
+                                    <div class="h-lbl">Azimute / Elevação</div>
+                                    <div class="h-val" id="satAzEl">000.0° / 42.0°</div>
+                                </div>
+                                <div class="sat-hud-cell">
+                                    <div class="h-lbl">Velocidade Orbital</div>
+                                    <div class="h-val">7.66 km/s</div>
+                                </div>
+                                <div class="sat-hud-cell">
+                                    <div class="h-lbl">Janela de Enlace</div>
+                                    <div class="h-val" id="satWindow">LOCKED // 99.4%</div>
+                                </div>
+                                <div class="sat-hud-cell">
+                                    <div class="h-lbl">Pacotes / Min</div>
+                                    <div class="h-val" id="satPackets">1.420 pkt/m</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sat-telemetry-col">
+                        <div class="sat-node-card">
+                            <h3><span>SAT-LINK // LEO-ALPHA-01</span><span class="text-bright">[ONLINE]</span></h3>
+                            <p>Transporte resiliente de hashes de auditoria e lotes cifrados quando o enlace terrestre opera de forma intermitente.</p>
+                        </div>
+                        <div class="sat-node-card">
+                            <h3><span>GROUND-RELAY // BR-SOUTH</span><span class="text-bright">[SYNC]</span></h3>
+                            <p>Recepção de checkpoints criptográficos, validação de integridade da cadeia e reconciliação com o subledger central.</p>
+                        </div>
+                        <div class="sat-node-card">
+                            <h3><span>EDGE-BEACON // FIELD-NODES</span><span class="text-bright">[BUFFERED]</span></h3>
+                            <p>Dispositivos em campo acumulam eventos assinados localmente e descarregam automaticamente ao detectar janela de enlace.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
+
+        <!-- 02. APRESENTAÇÃO DO PROCESSO OFFLINE -->
+        <section class="module-section" id="offline-grid">
+            <div class="wrap">
+                <div class="module-head">
+                    <div>
+                        <h2>Apresentação do Processo Offline (Edge-to-Ledger)</h2>
+                        <p>Operação contínua sem dependência de internet constante: cada evento é registrado na borda com prevenção de gasto duplo, encadeamento criptográfico e reconciliação posterior.</p>
+                    </div>
+                    <span class="module-code">MOD_OFFLINE // ZERO_DOWNTIME_SYNC</span>
+                </div>
+
+                <div class="offline-steps-grid">
+                    <div class="offline-step">
+                        <div>
+                            <div class="step-badge-row">
+                                <span class="step-num">ETAPA 01</span>
+                                <span>SEM REDE</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Captura na Borda (Edge)</h3>
+                            <p>Registra a operação localmente com carimbo temporal, identidade do terminal e contador monotônico de sequência.</p>
+                        </div>
+                        <div class="offline-spec">Validação: nonce &gt; last_nonce</div>
+                    </div>
+
+                    <div class="offline-step">
+                        <div>
+                            <div class="step-badge-row">
+                                <span class="step-num">ETAPA 02</span>
+                                <span>CRIPTOGRAFIA</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Encadeamento &amp; Assinatura</h3>
+                            <p>Cada transação referencia o hash anterior (<code>prev_tx_sha256</code>) e recebe assinatura de integridade para impedir alteração retroativa.</p>
+                        </div>
+                        <div class="offline-spec">Algoritmo: SHA3-512 + PQC</div>
+                    </div>
+
+                    <div class="offline-step">
+                        <div>
+                            <div class="step-badge-row">
+                                <span class="step-num">ETAPA 03</span>
+                                <span>ARMAZENAMENTO</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Fila Local Resiliente</h3>
+                            <p>Os lotes permanecem persistidos com segurança no dispositivo ou gateway local até o restabelecimento da conexão ou janela de enlace.</p>
+                        </div>
+                        <div class="offline-spec">Estado: Persistência Local WORM</div>
+                    </div>
+
+                    <div class="offline-step">
+                        <div>
+                            <div class="step-badge-row">
+                                <span class="step-num">ETAPA 04</span>
+                                <span>LIQUIDAÇÃO</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Sync &amp; Split Auditável</h3>
+                            <p>Ao reconectar, o lote é auditado em sequência, aplica o split CBS/IBS e integra o saldo ao motor de custódia e rendimento.</p>
+                        </div>
+                        <div class="offline-spec">Destino: Subledger + Banco/SPI</div>
+                    </div>
+                </div>
+
+                <div class="offline-bottom-grid">
+                    <div class="offline-queue-col">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <span>SIMULAÇÃO DE FILA OFFLINE // LOTES PENDENTES DE RECONCILIAÇÃO</span>
+                                <span class="text-bright" style="font-size:0.68rem;">CHAIN_VERIFIED</span>
+                            </div>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Lote / Terminal</th>
+                                            <th>Modo</th>
+                                            <th>Nonce / Cadeia</th>
+                                            <th>Valor (R$)</th>
+                                            <th>Status Sync</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>BATCH-SP-0841</strong><br><span class="text-muted" style="font-size:0.7rem;">PDV-Campo-04</span></td>
+                                            <td>OFFLINE</td>
+                                            <td class="mono">#10492 → 9a7c...e21</td>
+                                            <td class="mono">R$ 148.500,00</td>
+                                            <td><span class="mx-badge">Na Fila PQC</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>BATCH-SP-0842</strong><br><span class="text-muted" style="font-size:0.7rem;">Gateway-Rural-02</span></td>
+                                            <td>SAT-RELAY</td>
+                                            <td class="mono">#10493 → 4f18...b09</td>
+                                            <td class="mono">R$ 392.150,00</td>
+                                            <td><span class="mx-badge">Em Trânsito</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>BATCH-SP-0843</strong><br><span class="text-muted" style="font-size:0.7rem;">Subledger-Hub-01</span></td>
+                                            <td>RECONCILIADO</td>
+                                            <td class="mono">#10494 → 7d31...c44</td>
+                                            <td class="mono">R$ 1.240.000,00</td>
+                                            <td><span class="mx-badge">Liquidado</span></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="offline-guarantees-col">
+                        <div class="rule-card">
+                            <div class="rule-card-top">
+                                <h3>Anti-Double-Spend na Borda</h3>
+                                <span class="rule-tag">NONCE</span>
+                            </div>
+                            <p>Bloqueia duplicação ou replay de eventos offline por meio de sequência monotônica e validação de cadeia.</p>
+                        </div>
+                        <div class="rule-card">
+                            <div class="rule-card-top">
+                                <h3>Reconciliação Determinística</h3>
+                                <span class="rule-tag">IDEMPOTENTE</span>
+                            </div>
+                            <p>Reenvios de lotes após queda de sinal são processados de forma idempotente sem duplicar splits ou saldos.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 03. GRIDS DE PRODUTOS ESPECÍFICOS DO PROJETO -->
+        <section class="module-section" id="products-grid">
+            <div class="wrap">
+                <div class="module-head">
+                    <div>
+                        <h2>Produtos Específicos do Projeto LOWDATAESC</h2>
+                        <p>Cada módulo do ecossistema atua como um produto especializado — da captura offline e split fiscal ao oráculo Selic/CDI, motor FIDC e custódia de dados.</p>
+                    </div>
+                    <span class="module-code">MOD_PRODUCTS // SUITE_LOWDATAESC_V2</span>
+                </div>
+
+                <div class="products-grid">
+                    <div class="product-card">
+                        <div>
+                            <div class="product-top">
+                                <span class="product-sku">PROD-01 // CUSTÓDIA</span>
+                                <span class="product-state">[ATIVO]</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">LOWDATAESC Escrow &amp; Subledger</h3>
+                            <p>Custódia neutra e segregação contábil de ativos financeiros, receitas públicas e valores em transição.</p>
+                        </div>
+                        <ul class="product-specs">
+                            <li>Separação estrita por entidade e obrigação</li>
+                            <li>Trilha imutável de movimentações (WORM)</li>
+                            <li>Integração com contas de liquidação</li>
+                        </ul>
+                    </div>
+
+                    <div class="product-card">
+                        <div>
+                            <div class="product-top">
+                                <span class="product-sku">PROD-02 // TRIBUTÁRIO</span>
+                                <span class="product-state">[REFORMA READY]</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Split Fiscal Auditável (CBS / IBS)</h3>
+                            <p>Motor de divisão automática e conferência de invariantes fiscais no fluxo de cada transação.</p>
+                        </div>
+                        <ul class="product-specs">
+                            <li>Validação aritmética CBS + IBS + Retido</li>
+                            <li>Bloqueio automático de divergências</li>
+                            <li>Comprovante criptográfico para auditoria</li>
+                        </ul>
+                    </div>
+
+                    <div class="product-card">
+                        <div>
+                            <div class="product-top">
+                                <span class="product-sku">PROD-03 // CONECTIVIDADE</span>
+                                <span class="product-state">[EDGE-SYNC]</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Offline Pix &amp; Edge Sync Engine</h3>
+                            <p>Camada de captura e validação de transações em ambientes sem rede com sincronização encadeada.</p>
+                        </div>
+                        <ul class="product-specs">
+                            <li>Schema JSON com nonce e hash encadeado</li>
+                            <li>Fila local resiliente com retry seguro</li>
+                            <li>Reconciliação posterior com banco/SPI</li>
+                        </ul>
+                    </div>
+
+                    <div class="product-card">
+                        <div>
+                            <div class="product-top">
+                                <span class="product-sku">PROD-04 // RENDIMENTO</span>
+                                <span class="product-state">[100% CDI]</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Oráculo Selic/CDI &amp; Yield Engine</h3>
+                            <p>Cálculo composto pro-rata sobre saldos ociosos e custodiados com base em 252 dias úteis e precisão decimal.</p>
+                        </div>
+                        <ul class="product-specs">
+                            <li>Consulta a séries oficiais com fallback local</li>
+                            <li>Aritmética exata em base 252 dias úteis</li>
+                            <li>Retroalimentação contínua do rendimento</li>
+                        </ul>
+                    </div>
+
+                    <div class="product-card">
+                        <div>
+                            <div class="product-top">
+                                <span class="product-sku">PROD-05 // ESTRUTURAÇÃO</span>
+                                <span class="product-state">[CVM 175]</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Waterfall FIDC &amp; Alocação Alpha</h3>
+                            <p>Motor de cascata financeira para distribuição de despesas, Cotas Sênior, Subordinadas e alocação Alpha.</p>
+                        </div>
+                        <ul class="product-specs">
+                            <li>Cascata determinística de prioridades</li>
+                            <li>Governança compatível com estrutura FIDC</li>
+                            <li>Selo de integridade por ciclo de cálculo</li>
+                        </ul>
+                    </div>
+
+                    <div class="product-card">
+                        <div>
+                            <div class="product-top">
+                                <span class="product-sku">PROD-06 // DADOS &amp; PQC</span>
+                                <span class="product-state">[NIST-PQC]</span>
+                            </div>
+                            <h3 style="margin-top:0.65rem;">Data Clean Room &amp; PQC Vault</h3>
+                            <p>Cofre e ambiente de governança de dados anonimizados protegidos por assinaturas pós-quânticas e LGPD.</p>
+                        </div>
+                        <ul class="product-specs">
+                            <li>Verificação de origem com padrões PQC</li>
+                            <li>Acesso controlado e rastreável por política</li>
+                            <li>Proteção de longo prazo contra exposição</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 04. CUSTÓDIA & YIELD -->
+        <section class="module-section" id="dashboard">
+            <div class="wrap">
+                <div class="module-head">
+                    <div>
+                        <h2>Painel de Custódia e Yield em Tempo Real</h2>
+                        <p>Simulação de pool de transição fiscal com retroalimentação composta. Rendimentos recalculados pro-rata sobre o saldo acumulado.</p>
+                    </div>
+                    <span class="module-code">MOD_04 // SUBLEDGER_YIELD_ENGINE</span>
+                </div>
+
+                <div class="custody-grid">
+                    <div class="custody-table-col">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <span>RAZÃO DE ENTIDADES CUSTODIADAS</span>
+                                <span class="text-muted" style="font-size: 0.7rem;">4 SUBLEDGERS ATIVOS</span>
+                            </div>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Entidade / Subledger</th>
+                                            <th>Tipo de Ativo</th>
+                                            <th class="mono" style="text-align: right;">Patrimônio Base (R$)</th>
+                                            <th class="mono" style="text-align: right;">Yield Acumulado (R$)</th>
+                                            <th>Participação</th>
+                                            <th>Status de Compliance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="accountsTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="custody-charts-col">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <span>YIELD POR ENTIDADE</span>
+                                <span class="text-muted" style="font-size: 0.68rem;">RETROALIMENTADO</span>
+                            </div>
+                            <canvas id="yieldBarChart"></canvas>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-header">
+                                <span>PARTICIPAÇÃO NO POOL (%)</span>
+                                <span class="text-muted" style="font-size: 0.68rem;">PATRIMÔNIO BASE</span>
+                            </div>
+                            <canvas id="depositPieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 05. MOTORES DE DECISÃO & COMPLIANCE PQC -->
+        <section class="module-section" id="engines">
+            <div class="wrap">
+                <div class="module-head">
+                    <div>
+                        <h2>Motores de Decisão &amp; Compliance PQC</h2>
+                        <p>Cada operação passa por regras determinísticas, validação pós-quântica e registro imutável antes da liquidação.</p>
+                    </div>
+                    <span class="module-code">MOD_05 // INVARIANTS &amp; NIST_PQC</span>
+                </div>
+
+                <div class="engines-compliance-grid">
+                    <div class="engine-col">
+                        <div class="panel" style="height: 100%;">
+                            <div class="panel-header">
+                                <span>MOTOR DE DECISÃO 01: AUDITORIA DE INVARIANTES FISCAIS</span>
+                                <span class="text-bright" style="font-size: 0.68rem;">STRICT_MODE</span>
+                            </div>
+                            <div class="code-terminal">if (Valor_CBS + Valor_IBS + Valor_Retido === Valor_Total_Transacao) { if (ValidarAssinaturaPQC(Origem) === TRUE) { ExecutarAlocacaoSubledger(); GerarHashImutavel("AUDIT_OK"); AtivarRetroalimentacaoYield(); } else { BloquearTransacao("FALHA_ASSINATURA_PQC");
+                                } } else { BloquearTransacao("ANOMALIA_SPLIT_INVARIANTE"); NotificarPainelAuditorTCU(); }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="compliance-col" id="compliance">
+                        <div class="rule-card">
+                            <div class="rule-card-top">
+                                <h3>Auditoria Imutável (WORM)</h3>
+                                <span class="rule-tag">WORM</span>
+                            </div>
+                            <p>Trilha de eventos append-only com integridade verificável para fiscalização, órgãos de controle e conciliação contábil.</p>
+                        </div>
+
+                        <div class="rule-card">
+                            <div class="rule-card-top">
+                                <h3>Criptografia Pós-Quântica (NIST PQC)</h3>
+                                <span class="rule-tag">PQC</span>
+                            </div>
+                            <p>Assinaturas e verificação de origem preparadas contra ameaças quânticas em liquidações e splits de longo prazo.</p>
+                        </div>
+
+                        <div class="rule-card">
+                            <div class="rule-card-top">
+                                <h3>Governança &amp; Segregação de Custódia</h3>
+                                <span class="rule-tag">LGPD / SPLIT</span>
+                            </div>
+                            <p>Isolamento rígido entre principal custodiado, parcelas de split fiscal e rendimento composto de cada participante.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="matrix-strip">
+                    <div class="strip-box">
+                        <div class="s-code">CAMADA // 01</div>
+                        <div class="s-title">Split CBS &amp; IBS</div>
+                        <div class="s-desc">Divisão determinística no ponto de origem com checagem de invariante.</div>
+                    </div>
+                    <div class="strip-box">
+                        <div class="s-code">CAMADA // 02</div>
+                        <div class="s-title">Custódia Segregada</div>
+                        <div class="s-desc">Saldos separados por entidade, contrato ou obrigação fiscal.</div>
+                    </div>
+                    <div class="strip-box">
+                        <div class="s-code">CAMADA // 03</div>
+                        <div class="s-title">Yield Pro-Rata</div>
+                        <div class="s-desc">Composição contínua sobre saldo base + rendimentos acumulados.</div>
+                    </div>
+                    <div class="strip-box">
+                        <div class="s-code">CAMADA // 04</div>
+                        <div class="s-title">Prova Criptográfica</div>
+                        <div class="s-desc">Hash de auditoria e assinatura compatível com padrões NIST PQC.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 06. SANDBOX -->
+        <section class="module-section" id="contact">
+            <div class="wrap">
+                <div class="module-head">
+                    <div>
+                        <h2>Solicitar Ambiente de Sandbox</h2>
+                        <p>Simule splits tributários, custódia segregada, sincronização offline e retroalimentação de yield em ambiente controlado.</p>
+                    </div>
+                    <span class="module-code">MOD_06 // SANDBOX_PROVISIONING</span>
+                </div>
+
+                <div class="sandbox-grid">
+                    <div class="sandbox-info">
+                        <h3>Especificação do Ambiente de Teste</h3>
+                        <p>Disponibilize um ambiente isolado para validar regras de split fiscal, invariantes de transação, filas offline e cálculo composto pro-rata sobre pools de custódia.</p>
+                        <p><strong>Padrões:</strong> LGPD, Reforma Tributária e Criptografia Pós-Quântica (NIST).</p>
+                        <p><strong>Operação:</strong> Laboratory of K by RockNewVenture - Fiap</p>
+                    </div>
+
+                    <div class="sandbox-form-box">
+                        <h3>Requisição de Credenciais Sandbox</h3>
+                        <form id="sandboxForm">
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label for="orgName">Organização / Entidade</label>
+                                    <input type="text" id="orgName" name="orgName" placeholder="Ex: Fundo / Órgão / Parceiro" required>
+                                </div>
+                                <div class="field">
+                                    <label for="orgEmail">E-mail Corporativo</label>
+                                    <input type="email" id="orgEmail" name="orgEmail" placeholder="contato@organizacao.com.br" required>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="notes">Escopo do Teste / Parâmetros</label>
+                                <textarea id="notes" name="notes" placeholder="Informe o produto, fluxo offline/satélite ou split a ser simulado..."></textarea>
+                            </div>
+                            <button type="submit" class="btn-mx">&gt;_ Solicitar Acesso ao Sandbox</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
 
     <footer>
-        <div class="container footer-content">
-            <div class="footer-text">
-                <strong>LOWDATAESC v2.0</strong> • Infraestrutura de Confiança para o Setor Público e Financeiro.<br>
-                Compatível com LGPD, Reforma Tributária e Padrões de Criptografia Pós-Quântica (NIST).
-            </div>
-            <div class="footer-text mono">
-                Hash do Sistema: <span class="text-emerald">8f4a2b...9c1d</span>
+        <div class="wrap">
+            <div class="footer-bar">
+                <div>
+                    <strong>LOWDATAESC v2.0</strong> • Infraestrutura de Confiança para o Setor Público e Financeiro.<br> Compatível com LGPD, Reforma Tributária e Padrões de Criptografia Pós-Quântica (NIST).
+                </div>
+                <div class="mono">
+                    Hash do Sistema: <span class="text-bright">8f4a2b...9c1d</span>
+                </div>
             </div>
         </div>
     </footer>
 
     <script>
-        const fundAccounts = [
-            { name: "COMITÊ GESTOR DO IBS (Transição)", type: "Fundo Federativo", deposit: 20000000000, accumulatedYield: 45000000 },
-            { name: "PGE-SP (Dívida Ativa Securitizada)", type: "Crédito Tributário", deposit: 8500000000, accumulatedYield: 19000000 },
-            { name: "SERPRO (Data Clean Room)", type: "Ativo de Dados Anonimizado", deposit: 3200000000, accumulatedYield: 7200000 },
-            { name: "CONSÓRCIO ENERGIA NACIONAL", type: "Receita de Concessão", deposit: 5100000000, accumulatedYield: 11500000 }
-        ];
+        /* ============ MATRIX RAIN VERDE ============ */
+        (function matrixRain() {
+            const canvas = document.getElementById('matrix-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノABCDEF<>[]{}/\\|=+*#';
+            const fontSize = 14;
+            let columns = 0;
+            let drops = [];
+
+            function resize() {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+                columns = Math.max(1, Math.floor(canvas.width / fontSize));
+                drops = Array(columns).fill(1);
+            }
+
+            resize();
+            window.addEventListener('resize', resize);
+
+            function draw() {
+                ctx.fillStyle = 'rgba(0, 4, 1, 0.07)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00ff41';
+                ctx.font = fontSize + 'px "Share Tech Mono", monospace';
+
+                for (let i = 0; i < drops.length; i++) {
+                    const ch = chars[Math.floor(Math.random() * chars.length)];
+                    ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
+
+                    if (drops[i] * fontSize > canvas.height && Math.random() > 0.972) {
+                        drops[i] = 0;
+                    }
+                    drops[i]++;
+                }
+            }
+
+            setInterval(draw, 50);
+        })();
+
+        /* ============ GRID DE SATÉLITE EM MOVIMENTO ============ */
+        (function satelliteGrid() {
+            const canvas = document.getElementById('satellite-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            const azElLabel = document.getElementById('satAzEl');
+            const winLabel = document.getElementById('satWindow');
+            const pktLabel = document.getElementById('satPackets');
+
+            let width = 0;
+            let height = 360;
+            let angle = 0;
+            let sweepAngle = 0;
+            let packetCounter = 1420;
+
+            function resize() {
+                const rect = canvas.getBoundingClientRect();
+                width = Math.max(300, Math.floor(rect.width));
+                height = 360;
+                canvas.width = width;
+                canvas.height = height;
+            }
+
+            resize();
+            window.addEventListener('resize', resize);
+
+            function drawGridBackground(cx, cy) {
+                ctx.clearRect(0, 0, width, height);
+                ctx.fillStyle = '#000401';
+                ctx.fillRect(0, 0, width, height);
+
+                // Grade de coordenadas
+                ctx.strokeStyle = 'rgba(0, 255, 65, 0.10)';
+                ctx.lineWidth = 1;
+                const step = 36;
+                for (let x = 0; x <= width; x += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                    ctx.stroke();
+                }
+                for (let y = 0; y <= height; y += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                    ctx.stroke();
+                }
+
+                // Anéis orbitais e radar
+                const radii = [44, 92, 138];
+                radii.forEach((r, idx) => {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.strokeStyle = idx === 1 ? 'rgba(0, 255, 65, 0.28)' : 'rgba(0, 255, 65, 0.14)';
+                    ctx.setLineDash(idx === 2 ? [5, 5] : []);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                });
+
+                // Órbita elíptica inclinada
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-0.28);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, Math.min(width * 0.36, 250), 96, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(125, 255, 155, 0.35)';
+                ctx.lineWidth = 1.25;
+                ctx.stroke();
+                ctx.restore();
+
+                // Varredura angular
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, 145, sweepAngle - 0.35, sweepAngle);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(0, 255, 65, 0.08)';
+                ctx.fill();
+                ctx.restore();
+
+                // Estação solo central
+                ctx.beginPath();
+                ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#7dff9b';
+                ctx.fill();
+
+                ctx.font = '11px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#569e68';
+                ctx.fillText('GS-BR-01 [RELAY]', cx + 12, cy + 4);
+            }
+
+            function render() {
+                const cx = width * 0.5;
+                const cy = height * 0.52;
+                drawGridBackground(cx, cy);
+
+                const rx = Math.min(width * 0.36, 250);
+                const ry = 96;
+                const tilt = -0.28;
+
+                // Posição do satélite na órbita inclinada
+                const localX = Math.cos(angle) * rx;
+                const localY = Math.sin(angle) * ry;
+                const satX = cx + localX * Math.cos(tilt) - localY * Math.sin(tilt);
+                const satY = cy + localX * Math.sin(tilt) + localY * Math.cos(tilt);
+
+                // Linha de enlace com a estação solo
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(satX, satY);
+                ctx.strokeStyle = 'rgba(0, 255, 65, 0.55)';
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Marcador do satélite
+                ctx.beginPath();
+                ctx.arc(satX, satY, 7, 0, Math.PI * 2);
+                ctx.fillStyle = '#00ff41';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(satX, satY, 13, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(0, 255, 65, 0.45)';
+                ctx.stroke();
+
+                ctx.font = '11px "Share Tech Mono", monospace';
+                ctx.fillStyle = '#7dff9b';
+                ctx.fillText('SAT-LEO-04', satX + 14, satY - 6);
+
+                angle += 0.012;
+                sweepAngle += 0.025;
+
+                if (azElLabel) {
+                    const az = ((angle * 180) / Math.PI) % 360;
+                    const el = 35 + Math.sin(angle * 2) * 25;
+                    azElLabel.textContent = `${az.toFixed(1).padStart(5, '0')}° / ${el.toFixed(1)}°`;
+                }
+                if (winLabel) {
+                    const inWindow = Math.cos(angle) > -0.35;
+                    winLabel.textContent = inWindow ? 'LOCKED // 99.4%' : 'HANDOVER // LEO-05';
+                }
+                if (pktLabel && Math.random() > 0.85) {
+                    packetCounter = 1380 + Math.floor(Math.random() * 140);
+                    pktLabel.textContent = `${packetCounter.toLocaleString('pt-BR')} pkt/m`;
+                }
+
+                requestAnimationFrame(render);
+            }
+
+            render();
+        })();
+
+        /* ============ FORM SANDBOX ============ */
+        document.getElementById('sandboxForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('Solicitação de sandbox registrada no ambiente LOWDATAESC v2.0.');
+            this.reset();
+        });
+
+        /* ============ CUSTÓDIA & YIELD ENGINE ============ */
+        const fundAccounts = [{
+            name: "COMITÊ GESTOR DO IBS (Transição)",
+            type: "Fundo Federativo",
+            deposit: 20000000000,
+            accumulatedYield: 45000000
+        }, {
+            name: "PGE-SP (Dívida Ativa Securitizada)",
+            type: "Crédito Tributário",
+            deposit: 8500000000,
+            accumulatedYield: 19000000
+        }, {
+            name: "SERPRO (Data Clean Room)",
+            type: "Ativo de Dados Anonimizado",
+            deposit: 3200000000,
+            accumulatedYield: 7200000
+        }, {
+            name: "CONSÓRCIO ENERGIA NACIONAL",
+            type: "Receita de Concessão",
+            deposit: 5100000000,
+            accumulatedYield: 11500000
+        }];
 
         const totalDeposit = fundAccounts.reduce((s, a) => s + a.deposit, 0);
-        const CDI_ANUAL = 13.65, DIAS_UTEIS = 252;
+        const CDI_ANUAL = 13.65,
+            DIAS_UTEIS = 252;
         const TAXA_DIARIA = (CDI_ANUAL / 100) / DIAS_UTEIS;
-        
+
         let lastTimestamp = Date.now();
 
         function renderFundTable() {
             const tbody = document.getElementById('accountsTableBody');
             tbody.innerHTML = '';
             let currentTotalYield = 0;
-            
+
             fundAccounts.forEach(acc => {
                 currentTotalYield += acc.accumulatedYield;
                 const participation = ((acc.deposit / totalDeposit) * 100).toFixed(2);
                 const row = tbody.insertRow();
                 row.innerHTML = `
-                    <td><strong>${acc.name}</strong><br><span class="text-muted" style="font-size:0.8rem">${acc.type}</span></td>
+                    <td><strong>${acc.name}</strong><br><span class="text-muted" style="font-size:0.72rem">${acc.type}</span></td>
                     <td>${acc.type}</td>
                     <td class="mono" style="text-align: right;">R$ ${(acc.deposit / 1e9).toFixed(2)} Bi</td>
-                    <td class="mono text-emerald" style="text-align: right;">R$ ${(acc.accumulatedYield / 1e6).toFixed(4)} Mi</td>
-                    <td>${participation}%</td>
-                    <td><span class="status-badge">Validado PQC</span></td>
+                    <td class="mono text-bright" style="text-align: right;">R$ ${(acc.accumulatedYield / 1e6).toFixed(4)} Mi</td>
+                    <td class="mono">${participation}%</td>
+                    <td><span class="mx-badge">Validado PQC</span></td>
                 `;
             });
-            
-            document.getElementById('totalYieldCounter').textContent = 
+
+            document.getElementById('totalYieldCounter').textContent =
                 `R$ ${currentTotalYield.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                
+
             return currentTotalYield;
         }
 
         let barChart, pieChart;
+
         function initCharts() {
-            const labels = fundAccounts.map(a => a.name.length > 25 ? a.name.substring(0, 22) + '...' : a.name);
-            
-            Chart.defaults.color = '#64748B';
-            Chart.defaults.font.family = "'Inter', sans-serif";
+            const labels = fundAccounts.map(a => a.name.length > 24 ? a.name.substring(0, 21) + '...' : a.name);
+
+            Chart.defaults.color = '#569e68';
+            Chart.defaults.font.family = "'JetBrains Mono', monospace";
 
             barChart = new Chart(document.getElementById('yieldBarChart'), {
                 type: 'bar',
-                data: { 
-                    labels, 
+                data: {
+                    labels,
                     datasets: [{
-                        label: 'Yield Acumulado (R$)', 
-                        data: fundAccounts.map(a => a.accumulatedYield), 
-                        backgroundColor: '#10B981', 
-                        borderRadius: 4 
-                    }] 
+                        label: 'Yield Acumulado (R$)',
+                        data: fundAccounts.map(a => a.accumulatedYield),
+                        backgroundColor: '#00ff41',
+                        borderRadius: 0
+                    }]
                 },
-                options: { 
-                    responsive: true, 
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#0f3b1c'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
                 }
             });
 
             pieChart = new Chart(document.getElementById('depositPieChart'), {
                 type: 'doughnut',
-                data: { 
-                    labels, 
+                data: {
+                    labels,
                     datasets: [{
-                        data: fundAccounts.map(a => a.deposit), 
-                        backgroundColor: ['#0F172A', '#334155', '#64748B', '#10B981'],
-                        borderWidth: 0
-                    }] 
+                        data: fundAccounts.map(a => a.deposit),
+                        backgroundColor: ['#00ff41', '#00c853', '#007a29', '#7dff9b'],
+                        borderColor: '#040d07',
+                        borderWidth: 2
+                    }]
                 },
-                options: { 
-                    responsive: true, 
-                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 15 } } }
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                padding: 12,
+                                color: '#c8ffd4'
+                            }
+                        }
+                    }
                 }
             });
         }
@@ -392,10 +1937,11 @@ if (Valor_CBS + Valor_IBS + Valor_Retido === Valor_Total_Transacao) {
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            renderFundTable(); 
-            initCharts(); 
+            renderFundTable();
+            initCharts();
             requestAnimationFrame(updateCounterAndYields);
         });
     </script>
 </body>
+
 </html>
