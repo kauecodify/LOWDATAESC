@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "titulo": "Regras de Circuit Breaker do Pool de Credito FIDC - LOWDATAESC",
+  "versao": "1.0.0",
+  "atualizadoEm": "2026-11-30",
+  "governanca": {
+    "alteracaoExigeAtaComite": true,
+    "eventoViolacao": "GOVERNANCE_VIOLATION",
+    "fonte": "governmentaudit/docs/03-governanca-comite-sod-auditoria.md"
+  },
+  "unidadesMonetarias": "centavos inteiros (zero float, invariante I6 do engine/)",
+  "retention": {
+    "descricao": "Retencao de risco do originador (BCB - skin in the game)",
+    "minRetentionBps": 1500,
+    "minRetentionPct": 15.0,
+    "minHoldingDays": 90,
+    "formaObrigatoria": "COTA_SUBORDINADA",
+    "waterfall": "subordinada absorve deficit antes do senior (engine/src/treasury/fidc-waterfall-engine.ts)"
+  },
+  "lastro": {
+    "descricao": "Comprovacao obrigatoria de existencia, integridade e titularidade do credito",
+    "registradoras": ["B3", "CERC", "TAG"],
+    "documentosObrigatorios": ["NOTA_FISCAL_XML", "DUPLICATA_ESCRITURAL"],
+    "statusRejeitaveis": ["nao_encontrado", "ja_cedido"],
+    "dueDiligence": {
+      "frequenciaInterna": "TRIMESTRAL",
+      "frequenciaExterna": "ANUAL",
+      "amostraMinimaPct": 10,
+      "amostraMinimaAtivos": 100,
+      "falhaMaximaPct": 1.0
+    }
+  },
+  "circuitBreakers": [
+    {
+      "id": "CB1",
+      "nome": "RENTABILIDADE_IRREAL",
+      "descricao": "Anti-Ponzi: rendimento distribuido maior que arrecadacao real do lastro",
+      "condicao": "outflow_investidores_cents > inflow_real_cents",
+      "ciclosConsecutivosParaBloqueio": 2,
+      "cicloBaseline": "MENSAL",
+      "acao": [
+        "CONGELAR_SAQUES",
+        "CONGELAR_APORTES",
+        "BLOQUEAR_PAYOUT",
+        "ALERTAR_COMITE_RISCO",
+        "REPORTE_SISCOAF_24H"
+      ],
+      "metricaPrometheus": "compliance_breaker_state{id=\"CB1\"}"
+    },
+    {
+      "id": "CB2",
+      "nome": "LASTRO_INEXISTENTE",
+      "descricao": "Due diligence amostral com falha acima do limite",
+      "condicao": "taxa_falha_amostral_pct > lastro.dueDiligence.falhaMaximaPct",
+      "acao": [
+        "REJEITAR_CESSAO",
+        "DEVOLVER_CARTEIRA_AO_ORIGINADOR",
+        "MARCAR_ATIVOS_IMPAIRED",
+        "ALERTAR_COMITE_RISCO"
+      ],
+      "metricaPrometheus": "compliance_block_total{id=\"CB2\"}"
+    },
+    {
+      "id": "CB3",
+      "nome": "COMMINGLING",
+      "descricao": "Mistura de caixa: transferencia do FIDC para conta operacional da originadora",
+      "condicao": "destino_transferencia fora da lista aprovada da conta escrow",
+      "acao": [
+        "BLOQUEAR_TRANSFERENCIA_IMEDIATA",
+        "ALERTAR_CUSTODIANTE",
+        "ALERTAR_COMITE_RISCO",
+        "REINCIDENCIA: NOTIFICAR_CVM"
+      ],
+      "metricaPrometheus": "compliance_block_total{id=\"CB3\"}"
+    },
+    {
+      "id": "CB4",
+      "nome": "RETENCAO_INSUFICIENTE",
+      "descricao": "Cessao sem fatia minima retida ou sem prazo minimo de retencao",
+      "condicao": "retencao_bps < retention.minRetentionBps || dias_retencao < retention.minHoldingDays || forma != COTA_SUBORDINADA",
+      "acao": [
+        "TRAVAR_CESSAO",
+        "BLOQUEAR_GERACAO_XML_STA",
+        "ALERTAR_COMITE_RISCO"
+      ],
+      "metricaPrometheus": "compliance_block_total{id=\"CB4\"}"
+    },
+    {
+      "id": "CB5",
+      "nome": "RENTABILIDADE_FIXA_PROMETIDA",
+      "descricao": "Promessa de rentabilidade fixa/garantida em material ou produto",
+      "condicao": "termo_adesao ou campanha contem termos proibidos",
+      "termosProibidos": ["garantido", "fixo", "rendimento assegurado", "sem risco", "50% ao mes"],
+      "acao": [
+        "BLOQUEAR_REGISTRO",
+        "ESCALAR_COMPLIANCE"
+      ],
+      "metricaPrometheus": "compliance_block_total{id=\"CB5\"}"
+    },
+    {
+      "id": "CB6",
+      "nome": "APORTE_FINANCIANDO_RENDIMENTO",
+      "descricao": "Tentativa de liquidar rendimento com origem em saldo de novos aportes",
+      "condicao": "aporte_usado_para_rendimento_cents > 0",
+      "regraDeOuro": "contribuicao de aporte para rendimento e SEMPRE R$ 0,00",
+      "acao": [
+        "REJEITAR_PAGAMENTO",
+        "SEGREGAR_APORTE_EM_CONTA_CAPITAL",
+        "ALERTAR_COMITE_RISCO",
+        "REPORTE_SISCOAF_24H_SE_RECORRENTE"
+      ],
+      "metricaPrometheus": "compliance_block_total{id=\"CB6\"}"
+    }
+  ],
+  "estadosBreaker": ["CLOSED", "HALF_OPEN", "OPEN"],
+  "antiponzi": {
+    "inflowReal": "juros + amortizacoes arrecadados dos devedores na conta escrow do fundo",
+    "outflowInvestidores": "rendimento distribuido/prometido aos cotistas no ciclo",
+    "novosAportesParaRendimentoCents": 0,
+    "payloadAlertaSiscoaf": "governmentaudit/docs/09-integracao-regulatoria-apis.md#5"
+  },
+  "latencia": {
+    "validacaoCompletaMs": 10,
+    "payoutLiberacaoMs": 5,
+    "pushWebSocketMs": 50
+  }
+}
