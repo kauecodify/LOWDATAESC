@@ -1,0 +1,79 @@
+{
+  "version": "1.0.0",
+  "lastUpdated": "2026-12-02T00:00:00Z",
+  "provider": "NVIDIA",
+  "modelFamily": "Nemotron",
+  "architecture": {
+    "type": "Hybrid",
+    "components": ["Mamba", "Transformer", "MoE"],
+    "contextWindow": 1000000,
+    "totalParameters": "30B",
+    "activeParametersPerToken": "3B"
+  },
+  "deploymentModes": {
+    "api": {
+      "enabled": true,
+      "endpoints": {
+        "nvidiaNIM": "https://integrate.api.nvidia.com/v1",
+        "openRouter": "https://openrouter.ai/api/v1"
+      },
+      "model": "nvidia/nemotron-3-nano-30b-a3b",
+      "compatibility": "openai"
+    },
+    "docker": {
+      "enabled": true,
+      "image": "nvcr.io/nvidia/nemotron-3-nano-30b-a3b:latest",
+      "runtime": "tensorrt-llm",
+      "gpu": "H100/A100",
+      "port": 8000
+    },
+    "local": {
+      "enabled": true,
+      "engines": ["ollama", "vllm", "llama.cpp"],
+      "modelPath": "huggingface://nvidia/Nemotron-3-Nano-30B-A3B",
+      "quantization": "Q4_K_M"
+    }
+  },
+  "capabilities": {
+    "longContextIngestion": true,
+    "agenticReasoning": true,
+    "toolCalling": true,
+    "codeExecution": true,
+    "multilingual": true,
+    "supportedLanguages": ["pt-BR", "en-US", "es-ES", "fr-FR", "de-DE"]
+  },
+  "tenants": {
+    "inmetro-sgt3": {
+      "deploymentMode": "docker",
+      "maxTokensPerRequest": 100000,
+      "rateLimit": "1000/hour",
+      "allowedModules": ["regulatory-llm", "legal-reasoning", "tool-caller"]
+    },
+    "fiesp-derex": {
+      "deploymentMode": "api",
+      "maxTokensPerRequest": 50000,
+      "rateLimit": "500/hour",
+      "allowedModules": ["regulatory-llm", "legal-reasoning"]
+    },
+    "ipem-sp-vigilancia": {
+      "deploymentMode": "docker",
+      "maxTokensPerRequest": 20000,
+      "rateLimit": "200/hour",
+      "allowedModules": ["regulatory-llm"]
+    },
+    "corporate-b3": {
+      "deploymentMode": "api",
+      "maxTokensPerRequest": 80000,
+      "rateLimit": "2000/hour",
+      "allowedModules": ["moe-processor", "tool-caller"]
+    }
+  },
+  "governance": {
+    "dataRetention": "zero",
+    "promptInjectionDefense": true,
+    "outputValidation": true,
+    "hallucinationThreshold": 0.05,
+    "auditAllInferences": true,
+    "sovereignDataOnly": true
+  }
+}

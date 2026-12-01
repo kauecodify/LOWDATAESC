@@ -1,0 +1,49 @@
+{
+  "policyId": "NEMOTRON-GOV-001",
+  "version": "1.0.0",
+  "description": "Governanca de IA do motor Nemotron (soberano). O Nemotron e a camada cognitiva; a verdade criptografica e deterministica permanece nos engines INMETRO (Merkle/HMAC/bigint). Nenhuma inferencia trafega com dado industrial sensivel em texto claro.",
+  "dataRetention": "zero",
+  "promptRetention": "none",
+  "loggedPerInference": [
+    "inferenceId",
+    "tenantSlug",
+    "module",
+    "mode",
+    "promptHashSha256",
+    "outputHashSha256",
+    "tokensPrompt",
+    "tokensCompletion",
+    "latencyMs",
+    "sensitiveFieldsStrippedCount"
+  ],
+  "neverSentToLLMFields": [
+    "formula_quimica",
+    "custos_unitarios",
+    "fornecedores_primarios",
+    "preco_custo_brl_cents",
+    "processo_produtivo_detalhado",
+    "clientes_finais"
+  ],
+  "sensitiveFieldSubstitution": "SHA256_HASH_ONLY (leaf de Merkle)",
+  "routingRules": {
+    "deterministicTasks": "INMETRO_ENGINES_ONLY (DPP, tax, hash, equivalencia)",
+    "cognitiveTasks": "NEMOTRON (regulatory-llm, legal-reasoning, moe-processor)",
+    "hybridTasks": "NEMOTRON + INMETRO bridge (consenso obrigatorio; divergencia -> revisao humana)",
+    "moneyComputations": "PROIBIDO usar LLM (sempre bigint INMETRO)"
+  },
+  "sovereignDataRules": {
+    "sensitiveTenantData": ["docker", "local"],
+    "publicRegulatoryData": ["api", "docker", "local"],
+    "apiModeForbiddenFor": ["sensitivePayload", "nfEAccessKey", "originTraceRef"]
+  },
+  "outputValidation": {
+    "requireStructuredJson": true,
+    "onParseFailure": "fallback_deterministico_e_fila_de_revisao_humana",
+    "hallucinationThreshold": 0.05,
+    "maxAgenticSteps": 10
+  },
+  "consensusPolicy": {
+    "classicVsLlm": "CONSISTENT | DIVERGENT",
+    "onDivergent": "alerta_de_revisao_humana + bloqueio de emissao automatica"
+  }
+}
