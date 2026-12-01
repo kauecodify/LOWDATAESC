@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schema.lowdataesc.org/dpp/v1/dpp.schema.json",
+  "title": "Digital Product Passport (Low-Data DPP) - LOWDATAESC/INMETRO",
+  "type": "object",
+  "required": [
+    "context", "type", "passportId", "tenantSlug", "issuerOacId", "product",
+    "lotId", "traceability", "circularity", "attestations", "merkleRoot",
+    "evidenceLeafCount", "issuedAt", "validUntil", "signature"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "context": { "type": "array", "minItems": 2, "items": { "type": "string", "format": "uri" } },
+    "type": { "const": "DigitalProductPassport" },
+    "passportId": { "type": "string", "pattern": "^DPP-[a-z0-9-]+-.+$" },
+    "tenantSlug": { "type": "string" },
+    "issuerOacId": { "type": "string", "pattern": "^OAC-[A-Z0-9-]+$" },
+    "product": {
+      "type": "object",
+      "required": ["sku", "name", "ncmCode"],
+      "properties": {
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "ncmCode": { "type": "string", "pattern": "^\\d{8}$" }
+      }
+    },
+    "lotId": { "type": "string" },
+    "traceability": {
+      "type": "object",
+      "required": ["source", "ref"],
+      "properties": {
+        "source": { "enum": ["CAR", "CONAB_MAPA", "SGT3_DOC", "NENHUM"] },
+        "ref": { "type": "string" }
+      }
+    },
+    "circularity": {
+      "type": "object",
+      "required": ["recycledContentPct", "repairabilityIndex0to10", "durabilityMonths", "carbonFootprintTCO2e"],
+      "properties": {
+        "recycledContentPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "repairabilityIndex0to10": { "type": "number", "minimum": 0, "maximum": 10 },
+        "durabilityMonths": { "type": "number", "minimum": 0 },
+        "carbonFootprintTCO2e": { "type": "string" }
+      }
+    },
+    "attestations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scheme", "conforms", "score0to100", "evidenceIds"],
+        "properties": {
+          "scheme": { "type": "string" },
+          "conforms": { "type": "boolean" },
+          "score0to100": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "evidenceIds": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "merkleRoot": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "evidenceLeafCount": { "type": "integer", "minimum": 3 },
+    "issuedAt": { "type": "string", "format": "date-time" },
+    "validUntil": { "type": "string", "format": "date" },
+    "signature": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "HMAC-SHA-256 do corpo canonico (chave por tenant, rotacao via KMS)" }
+  }
+}

@@ -12,6 +12,7 @@
     "test:engine": "ts-node engine/tests/engine-e2e.spec.ts",
     "validate:offline": "ts-node offline/tests/simulate-satellite-failover.ts",
     "validate:governance": "ts-node governmentaudit/tests/validate-governance.ts",
+    "test:inmetro": "ts-node whitelabels/INMETRO/tests/validate-inmetro.ts",
     "typecheck:engine-whitelabels": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

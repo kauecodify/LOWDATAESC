@@ -1,0 +1,50 @@
+{
+  "policyId": "LOWDATA-MIN-001",
+  "version": "1.0.0",
+  "description": "Politica Low-Data Zero Trust: nenhum dado industrial sensivel trafega em texto claro para terceiros, reguladores estrangeiros ou investidores. O sistema valida o dado na origem e emite apenas atestados booleanos/scores auditaveis (hash SHA-256 / Merkle).",
+  "neverExportedFields": [
+    "formula_quimica",
+    "custos_unitarios",
+    "fornecedores_primarios",
+    "preco_custo_brl_cents",
+    "processo_produtivo_detalhado",
+    "clientes_finais"
+  ],
+  "attestationOnlyFields": [
+    {
+      "field": "conteudo_reciclado_pct",
+      "attestation": "BOOLEAN_E_SCORE",
+      "auditableBy": ["AUDITOR_OAC", "REGULADOR_INMETRO_IPEM"]
+    },
+    {
+      "field": "pegada_carbono_tco2e",
+      "attestation": "SCORE_FAIXA",
+      "auditableBy": ["AUDITOR_OAC", "REGULADOR_INMETRO_IPEM", "INVESTIDOR_READONLY"]
+    },
+    {
+      "field": "durabilidade_meses",
+      "attestation": "BOOLEAN_MINIMO_DECLARADO",
+      "auditableBy": ["AUDITOR_OAC", "REGULADOR_INMETRO_IPEM"]
+    },
+    {
+      "field": "indice_reparabilidade_0_10",
+      "attestation": "SCORE",
+      "auditableBy": ["AUDITOR_OAC", "REGULADOR_INMETRO_IPEM", "INVESTIDOR_READONLY"]
+    }
+  ],
+  "crossBorderRules": {
+    "EU_CBAM_EUDR_ESPR": {
+      "allowedPayload": "MERKLE_ROOT_ATTESTATION_SCORE",
+      "hashAlgorithm": "SHA-256",
+      "forbidRawData": true
+    },
+    "OMC_TBT_DOSSIER": {
+      "allowedPayload": "PARENER_TECNICO_SINTESE_NCMM",
+      "forbidRawData": true
+    }
+  },
+  "retention": {
+    "auditLog": "APPEND_ONLY_PERPETUOUS",
+    "rawSensitiveData": "TENANT_ORIGIN_ONLY"
+  }
+}
