@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: LOWDATAESC NEMOTRON - API de Inferência Soberana
+  version: 1.0.0
+  description: >
+    Endpoints de inferência do motor NVIDIA Nemotron (30B-A3B, janela 1M,
+    MoE ~3B ativos/token) integrados aos engines determinísticos do
+    whitelabels/INMETRO. Governança NEMOTRON-GOV-001: retenção zero de
+    prompts, sanitização Low-Data, log WORM de inferências (apenas hashes),
+    consenso clássico×LLM com revisão humana em divergência.
+  contact: { name: LOWDATAESC, url: https://lowdataesc.vercel.app }
+servers:
+  - { url: https://lowdataesc.vercel.app/api/v1/nemotron, description: Producao (Vercel) }
+  - { url: http://localhost:3000/api/v1/nemotron, description: Sandbox local }
+tags:
+  - { name: inference, description: Dispatch unificado de inferência }
+  - { name: agentic, description: Sessões agênticas com tool calling INMETRO }
+  - { name: esg, description: Processamento MoE de portfólios ESG (B3) }
+security:
+  - TenantApiKey: []
+paths:
+  /{tenant}/inference:
+    post:
+      tags: [inference]
+      summary: Dispatch de inferência (regulatory-llm | legal-reasoning | tool-caller | moe-processor)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [module, input]
+              properties:
+                module:
+                  enum: [regulatory-llm, legal-reasoning, tool-caller, moe-processor]
+                input: { type: object }
+      responses:
+        '200':
+          description: Resultado + tokensUsed + remainingBudget + auditRecordId
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InferenceResponse' }
+        '403': { description: Módulo não permitido para o tenant }
+        '429': { description: Rate limit horário ou budget de tokens exaurido }
+  /{tenant}/inference/stream:
+    post:
+      tags: [inference]
+      summary: Streaming SSE da inferência (modo API NIM)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200': { description: text/event-stream }
+  /{tenant}/agentic/session:
+    post:
+      tags: [agentic]
+      summary: Sessão agêntica (DPP agêntico, NF-e Ready, CBAM) com ferramentas INMETRO
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [goal]
+              properties:
+                goal: { type: string }
+                maxSteps: { type: integer, minimum: 1, maximum: 10, default: 10 }
+      responses:
+        '200':
+          description: Sessão com steps, chamadas de ferramentas INMETRO e resposta final
+  /{tenant}/esg/portfolio:
+    post:
+      tags: [esg]
+      summary: Processamento MoE de relatórios ESG em escala (Ibovespa)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200':
+          description: Scores E/S/G, ISE, CVM 193, sovereign fund eligible
+  /{tenant}/triage/consensus:
+    post:
+      tags: [inference]
+      summary: Triagem TBT dupla (determinística INMETRO + CoT Nemotron) com consenso
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200':
+          description: classic + nemotronReasoning + consensus (CONSISTENT|DIVERGENT)
+  /{tenant}/audit/inferences:
+    get:
+      tags: [inference]
+      summary: Log WORM de inferências (somente hashes, retenção zero)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200':
+          description: Cadeia SHA-256 encadeada de registros de inferência
+components:
+  parameters:
+    Tenant:
+      name: tenant
+      in: path
+      required: true
+      schema: { type: string }
+      description: Slug do tenant white-label (inmetro-sgt3 | fiesp-derex | ipem-sp-vigilancia | corporate-b3)
+  securitySchemes:
+    TenantApiKey:
+      type: apiKey
+      in: header
+      name: X-Lowdataesc-Api-Key
+  schemas:
+    InferenceResponse:
+      type: object
+      required: [success, tokensUsed, remainingBudget, mode]
+      properties:
+        success: { type: boolean }
+        data: {}
+        error: { type: string }
+        tokensUsed: { type: integer }
+        remainingBudget: { type: integer }
+        mode: { enum: [api, docker, local] }
+        auditRecordId: { type: string }
+    AgenticSession:
+      type: object
+      properties:
+        sessionId: { type: string }
+        goal: { type: string }
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              step: { type: integer }
+              tool: { type: string }
+              result: {}
+              error: { type: string }
+        finalAnswer: { type: string }
+        totalTokensUsed: { type: integer }
+        completed: { type: boolean }
