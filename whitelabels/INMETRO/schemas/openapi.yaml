@@ -1,0 +1,175 @@
+openapi: 3.1.0
+info:
+  title: LOWDATAESC / INMETRO - API White-Label Multi-Tenant
+  version: 1.0.0
+  description: >
+    API First do plano de controle whitelabels/INMETRO. Todas as rotas sao
+    resolvidas pelo orquestrador central (RBAC + feature flags + audit chain).
+    Principio Low-Data: nenhum dado industrial sensivel trafega em texto claro;
+    provas de conformidade sao hashes SHA-256/Merkle e atestacoes.
+  contact: { name: LOWDATAESC, url: https://lowdataesc.vercel.app }
+servers:
+  - url: https://lowdataesc.vercel.app/api/v1
+    description: Producao (Vercel)
+  - url: http://localhost:3000/api/v1
+    description: Sandbox local
+tags:
+  - { name: regulatory, description: "Modulo 1 - Inteligencia Regulatoria & Early Warning" }
+  - { name: defense, description: "Modulo 2 - Denuncias & Triagem Juridica TBT" }
+  - { name: dpp, description: "Modulo 3 - Passaporte Digital de Produto" }
+  - { name: tax, description: "Modulo 4 - EC 132/2023 x Barreiras UE" }
+  - { name: fiscalizacao, description: "Modulo 5 - Vigilancia Anti-Greenwashing" }
+  - { name: esg, description: "Modulo 6 - B3 / CVM Res. 193" }
+security:
+  - TenantApiKey: []
+paths:
+  /{tenant}/regulatory/notifications:
+    post:
+      tags: [regulatory]
+      summary: Ingerir notificacoes (OMC TBT / SGT-3 / UE) - sandbox deterministico
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, seed, count]
+              properties:
+                source: { enum: [OMC_TBT, MERCOSUL_SGT3, EU_CBAM, EU_EUDR, EU_ESPR] }
+                seed: { type: integer }
+                count: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200': { description: Lote ingerido (reprodutivel pela seed) }
+        '403': { $ref: '#/components/responses/RbacDenied' }
+  /{tenant}/regulatory/alerts:
+    get:
+      tags: [regulatory]
+      summary: Early Warning - cruza NCMs do tenant com notificacoes
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200':
+          description: Alertas priorizados por severidade e prazo (janela OMC 60d)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertList' }
+  /{tenant}/complaints/{complaintId}/triage:
+    post:
+      tags: [defense]
+      summary: Classificador de Juridicidade TBT + geracao de dossie
+      parameters:
+        - { $ref: '#/components/parameters/Tenant' }
+        - { name: complaintId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Triagem (3 classes) + dossie hash SHA-256 }
+  /{tenant}/dpp:
+    post:
+      tags: [dpp]
+      summary: Emitir Passaporte Digital de Produto (Low-Data, Merkle SHA-256)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'https://schema.lowdataesc.org/dpp/v1/dpp.schema.json' }
+      responses:
+        '201': { description: DPP emitido e assinado (HMAC-SHA-256 por tenant) }
+  /{tenant}/dpp/{passportId}/verify:
+    get:
+      tags: [dpp]
+      summary: Verificar DPP (assinatura, merkleRoot, OAC, validade)
+      parameters:
+        - { $ref: '#/components/parameters/Tenant' }
+        - { name: passportId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Resultado booleano + checks auditaveis }
+  /{tenant}/tax/simulate:
+    post:
+      tags: [tax]
+      summary: Simulador EC 132/2023 x CBAM/EUDR (CBS/IBS/IS, horizonte 2026-2033)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200': { description: Impacto por ano + Custo de Nao-Conformidade + Ganho de Acesso }
+  /{tenant}/tax/seal-validation:
+    post:
+      tags: [tax]
+      summary: Chave de Validacao Tributario-Ambiental (NF-e Ready, GATT Art. III)
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200': { description: Elegibilidade de reducao do Imposto Seletivo + evidence_hash }
+  /{tenant}/fiscalizacao/inspections:
+    get:
+      tags: [fiscalizacao]
+      summary: Ordens de inspecao anti-greenwashing priorizadas por risco
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200': { description: Score 0-100, inconsistencias e feedback loop }
+  /{tenant}/esg/datasets:
+    get:
+      tags: [esg]
+      summary: Dataset ESG verificado (XBRL-like) - B3 / CVM Res. 193
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '200': { description: Metricas com merkleRoot + dataset_hash (INVESTIDOR_READONLY) }
+  /{tenant}/esg/datasets:
+    post:
+      tags: [esg]
+      summary: Publicar dataset ESG a partir de DPPs assinados por OAC
+      parameters: [{ $ref: '#/components/parameters/Tenant' }]
+      responses:
+        '201': { description: Dataset publicado e ancorado (append-only) }
+components:
+  parameters:
+    Tenant:
+      name: tenant
+      in: path
+      required: true
+      schema: { type: string }
+      description: Slug do tenant white-label (inmetro-sgt3 | fiesp-derex | ipem-sp-vigilancia | corporate-b3)
+  securitySchemes:
+    TenantApiKey:
+      type: apiKey
+      in: header
+      name: X-Lowdataesc-Api-Key
+  responses:
+    RbacDenied:
+      description: RBAC negado ou modulo nao contratado pelo tenant
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              role: { type: string }
+              permission: { type: string }
+  schemas:
+    AlertList:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              alertId: { type: string }
+              severity: { enum: [CRITICO, ALTO, MEDIO] }
+              ncmCode: { type: string }
+              daysToDeadline: { type: integer }
+              matchedTags: { type: array, items: { type: string } }
+              message: { type: string }
+webhooks:
+  lowdataesc-event:
+    post:
+      summary: Webhook por tenant (alertas, dossies, DPPs, inspeções, datasets)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenantSlug, event, payloadHash]
+              properties:
+                tenantSlug: { type: string }
+                event: { type: string }
+                payloadHash: { type: string, pattern: "^[0-9a-f]{64}$" }
+      responses:
+        '204': { description: Recebido (assinatura X-Lowdataesc-Signature HMAC) }

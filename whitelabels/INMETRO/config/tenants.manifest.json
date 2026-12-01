@@ -1,0 +1,237 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2025-01-01T00:00:00.000Z",
+  "description": "Manifest declarativo dos tenants white-label da plataforma INMETRO/LOWDATAESC. Cada tenant isola logicamente seus dados (tenant_id + RLS), tematiza a UI via CSS variables e habilita apenas os modulos contratados. Status 'sandbox' = SIMULATION READY; trafego real exige 'homologated'.",
+  "platformDefaults": {
+    "hashAlgorithm": "SHA-256",
+    "merkleAlgorithm": "SHA-256",
+    "moneyUnit": "CENTAVOS_BIGINT_STRING",
+    "ratesUnit": "BPS_INTEGER",
+    "lowDataMode": true
+  },
+  "tenants": [
+    {
+      "slug": "inmetro-sgt3",
+      "name": "INMETRO - Ponto Focal TBT / Coordenacao Mercosul SGT-3",
+      "status": "sandbox",
+      "actorProfile": "REGULADOR",
+      "primaryDomain": "inmetro-sgt3.lowdataesc.vercel.app",
+      "customDomains": ["sgt3.inmetro.gov.br"],
+      "theme": {
+        "primary": "#0B3D91",
+        "secondary": "#1E6FD9",
+        "accent": "#F2B705",
+        "background": "#F5F7FA",
+        "surface": "#FFFFFF",
+        "textOnPrimary": "#FFFFFF",
+        "fontFamily": "Inter, system-ui, sans-serif",
+        "sealNaming": {
+          "sealPrefix": "Selo Conforme INMETRO",
+          "dppLabel": "Passaporte Digital de Produto INMETRO",
+          "authorityName": "INMETRO / Cgcre"
+        },
+        "logoText": "INMETRO SGT-3"
+      },
+      "modules": [
+        "INTELIGENCIA_REGULATORIA",
+        "DEFESA_COMERCIAL_TBT",
+        "DPP_EQUIVALENCIA",
+        "COMPLIANCE_TRIBUTARIO_EC132",
+        "VIGILANCIA_GREENWASHING",
+        "GOVERNANCA_ESG_B3"
+      ],
+      "featureFlags": {
+        "omc_tbt_ingest": true,
+        "mercosul_sgt3_ingest": true,
+        "eu_directives_ingest": true,
+        "ncm_early_warning": true,
+        "legal_triage": true,
+        "dossier_export": true,
+        "dpp_issue": true,
+        "dpp_verify": true,
+        "equivalence_engine": true,
+        "lca_tropicalizada": true,
+        "tax_ec132_simulator": true,
+        "nfe_seal_validation": true,
+        "greenwashing_scanner": true,
+        "sandbox_regulatorio": true,
+        "esg_api_b3": true,
+        "pme_guided_mode": true
+      },
+      "allowedRoles": [
+        "ADMIN_TENANT",
+        "REGULADOR_INMETRO_IPEM",
+        "ANALISTA_DEFESA_COMERCIAL",
+        "EXPORTADOR_CORPORATIVO",
+        "AUDITOR_OAC",
+        "INVESTIDOR_READONLY"
+      ],
+      "dataResidency": "BR",
+      "webhookUrl": "https://sandbox.inmetro-sgt3.lowdataesc.vercel.app/api/webhooks",
+      "webhookSecretEnv": "LOWDATAESC_WEBHOOK_SECRET_INMETRO_SGT3"
+    },
+    {
+      "slug": "fiesp-derex",
+      "name": "FIESP / DEREX - Defesa Comercial e Inteligencia de Exportacao",
+      "status": "sandbox",
+      "actorProfile": "ENTIDADE_CLASSE",
+      "primaryDomain": "fiesp-derex.lowdataesc.vercel.app",
+      "customDomains": ["derex.com.br"],
+      "theme": {
+        "primary": "#005A3C",
+        "secondary": "#0B8A5C",
+        "accent": "#E8A13A",
+        "background": "#F6F8F6",
+        "surface": "#FFFFFF",
+        "textOnPrimary": "#FFFFFF",
+        "fontFamily": "Inter, system-ui, sans-serif",
+        "sealNaming": {
+          "sealPrefix": "Atestado DEREX de Acesso a Mercado",
+          "dppLabel": "Passaporte Digital DEREX/FIESP",
+          "authorityName": "FIESP / DEREX"
+        },
+        "logoText": "FIESP DEREX"
+      },
+      "modules": [
+        "INTELIGENCIA_REGULATORIA",
+        "DEFESA_COMERCIAL_TBT",
+        "DPP_EQUIVALENCIA",
+        "COMPLIANCE_TRIBUTARIO_EC132"
+      ],
+      "featureFlags": {
+        "omc_tbt_ingest": true,
+        "mercosul_sgt3_ingest": true,
+        "eu_directives_ingest": true,
+        "ncm_early_warning": true,
+        "legal_triage": true,
+        "dossier_export": true,
+        "dpp_issue": false,
+        "dpp_verify": true,
+        "equivalence_engine": true,
+        "lca_tropicalizada": true,
+        "tax_ec132_simulator": true,
+        "nfe_seal_validation": true,
+        "greenwashing_scanner": false,
+        "sandbox_regulatorio": true,
+        "esg_api_b3": false,
+        "pme_guided_mode": true
+      },
+      "allowedRoles": [
+        "ADMIN_TENANT",
+        "ANALISTA_DEFESA_COMERCIAL",
+        "EXPORTADOR_CORPORATIVO"
+      ],
+      "dataResidency": "BR",
+      "webhookUrl": "https://sandbox.fiesp-derex.lowdataesc.vercel.app/api/webhooks",
+      "webhookSecretEnv": "LOWDATAESC_WEBHOOK_SECRET_FIESP_DEREX"
+    },
+    {
+      "slug": "ipem-sp-vigilancia",
+      "name": "IPEM-SP - Vigilancia de Mercado e Fiscalizacao Anti-Greenwashing",
+      "status": "sandbox",
+      "actorProfile": "REGULADOR",
+      "primaryDomain": "ipem-sp.lowdataesc.vercel.app",
+      "customDomains": ["fiscalizacao.ipem.sp.gov.br"],
+      "theme": {
+        "primary": "#7A0C2E",
+        "secondary": "#A62639",
+        "accent": "#D9B310",
+        "background": "#FAF7F5",
+        "surface": "#FFFFFF",
+        "textOnPrimary": "#FFFFFF",
+        "fontFamily": "Inter, system-ui, sans-serif",
+        "sealNaming": {
+          "sealPrefix": "Verificado IPEM-SP",
+          "dppLabel": "Passaporte Digital Verificado IPEM-SP",
+          "authorityName": "IPEM-SP"
+        },
+        "logoText": "IPEM-SP Vigilancia"
+      },
+      "modules": [
+        "INTELIGENCIA_REGULATORIA",
+        "VIGILANCIA_GREENWASHING",
+        "DPP_EQUIVALENCIA"
+      ],
+      "featureFlags": {
+        "omc_tbt_ingest": false,
+        "mercosul_sgt3_ingest": false,
+        "eu_directives_ingest": false,
+        "ncm_early_warning": false,
+        "legal_triage": false,
+        "dossier_export": false,
+        "dpp_issue": false,
+        "dpp_verify": true,
+        "equivalence_engine": true,
+        "lca_tropicalizada": false,
+        "tax_ec132_simulator": false,
+        "nfe_seal_validation": true,
+        "greenwashing_scanner": true,
+        "sandbox_regulatorio": false,
+        "esg_api_b3": false,
+        "pme_guided_mode": false
+      },
+      "allowedRoles": [
+        "ADMIN_TENANT",
+        "REGULADOR_INMETRO_IPEM"
+      ],
+      "dataResidency": "BR",
+      "webhookUrl": "https://sandbox.ipem-sp.lowdataesc.vercel.app/api/webhooks",
+      "webhookSecretEnv": "LOWDATAESC_WEBHOOK_SECRET_IPEM_SP"
+    },
+    {
+      "slug": "corporate-b3",
+      "name": "Instancia Corporativa B3 - ESG API, Sandbox Regulatorio e Investidores",
+      "status": "sandbox",
+      "actorProfile": "MERCADO_CAPITAIS",
+      "primaryDomain": "corporate-b3.lowdataesc.vercel.app",
+      "customDomains": ["esg.dominio-cliente.com.br"],
+      "theme": {
+        "primary": "#102027",
+        "secondary": "#287D62",
+        "accent": "#C89B3C",
+        "background": "#F4F6F8",
+        "surface": "#FFFFFF",
+        "textOnPrimary": "#FFFFFF",
+        "fontFamily": "Inter, system-ui, sans-serif",
+        "sealNaming": {
+          "sealPrefix": "Metrica Verificada LOWDATAESC ESG",
+          "dppLabel": "Passaporte Digital Corporativo B3",
+          "authorityName": "LOWDATAESC Corporate"
+        },
+        "logoText": "Corporate B3 ESG"
+      },
+      "modules": [
+        "DPP_EQUIVALENCIA",
+        "COMPLIANCE_TRIBUTARIO_EC132",
+        "GOVERNANCA_ESG_B3"
+      ],
+      "featureFlags": {
+        "omc_tbt_ingest": false,
+        "mercosul_sgt3_ingest": false,
+        "eu_directives_ingest": true,
+        "ncm_early_warning": true,
+        "legal_triage": false,
+        "dossier_export": false,
+        "dpp_issue": true,
+        "dpp_verify": true,
+        "equivalence_engine": true,
+        "lca_tropicalizada": true,
+        "tax_ec132_simulator": true,
+        "nfe_seal_validation": true,
+        "greenwashing_scanner": true,
+        "sandbox_regulatorio": true,
+        "esg_api_b3": true,
+        "pme_guided_mode": false
+      },
+      "allowedRoles": [
+        "ADMIN_TENANT",
+        "EXPORTADOR_CORPORATIVO",
+        "AUDITOR_OAC",
+        "INVESTIDOR_READONLY"
+      ],
+      "dataResidency": "BR_EU",
+      "webhookUrl": "https://sandbox.corporate-b3.lowdataesc.vercel.app/api/webhooks",
+      "webhookSecretEnv": "LOWDATAESC_WEBHOOK_SECRET_CORPORATE_B3"
+    }
+  ]
+}
