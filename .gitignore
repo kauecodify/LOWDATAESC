@@ -1,2 +1,8 @@
 node_modules/
 *.log
+.env
+*.pem
+reports/
+stryker-tmp/
+.stryker-tmp/
+

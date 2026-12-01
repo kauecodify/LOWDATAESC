@@ -3,6 +3,9 @@ import { AuditChain } from './audit-chain';
 import { DustLedger, DustPolicy } from './dust';
 import { InvariantId, InvariantContext, assertAll, checkAll, InvariantViolation } from './invariants';
 import { buildKey, IdempotencyStore, withIdempotency } from './idempotency';
+import { OutboxRecordInput, OutboxStore, IdempotencyStoreAsync, DistributedLock, UnitOfWork, SqlExecutor } from './platform/ports';
+import { withDistributedIdempotency } from './platform/idempotency-distributed';
+import { commitLedgerAndEvent } from './platform/outbox';
 import {
   AmortizationDep, buildSplitAmortSaga, EscrowDep, InsufficientStock, SplitAmortCtx, SplitDep
 } from './saga';
@@ -77,6 +80,11 @@ export interface EngineDeps {
   clock: () => string;
   bps?: readonly number[];
   minAntifraudScore?: number;
+  idemAsync?: IdempotencyStoreAsync;
+  lock?: DistributedLock;
+  outbox?: OutboxStore;
+  uow?: UnitOfWork;
+  ledgerWriteSql?: (tx: SqlExecutor) => Promise<void>;
 }
 
 export const ESCROW_AMORT_ACCOUNT = 'FUNDO_AMORTIZACAO_DIVIDA';
@@ -204,6 +212,27 @@ export class DebtControlEngine {
     }
 
     const seal = ctx.seal || { prevHash: '', recordHash: '', sequence: 0 };
+    if (deps.outbox) {
+      const record: OutboxRecordInput = {
+        eventId: 'EVT-' + req.txId,
+        tenant: req.tenant,
+        txId: req.txId,
+        eventType: 'AMORTIZACAO_PARCIAL_EXECUTADA',
+        payload: {
+          isin: req.isin,
+          grossCents: ctx.grossCents,
+          buckets: ctx.buckets,
+          fractionMicro: ctx.fractionMicro,
+          dustAppliedCents: ctx.dustApplied,
+          seal: seal
+        }
+      };
+      if (deps.uow) {
+        await commitLedgerAndEvent({ uow: deps.uow, ledgerWrite: deps.ledgerWriteSql || (async function () { void 0; }), outbox: deps.outbox, record: record });
+      } else {
+        await deps.outbox.enqueue(null, record, deps.clock());
+      }
+    }
     return {
       ok: true,
       code: EngineCode.OK,
@@ -232,6 +261,16 @@ export class DebtControlEngine {
       payload: { operation: req.operation, isin: req.isin, amountCents: req.amountCents },
       canonical: function (v) { return JSON.stringify(v); }
     });
+    if (deps.idemAsync && deps.lock) {
+      const outcome = await withDistributedIdempotency<OperationResult>(
+        { lock: deps.lock, store: deps.idemAsync, key: key, clock: { nowIso: deps.clock, sleep: function (ms) { return new Promise<void>(function (r) { setTimeout(r, ms); }); } } },
+        function () { return engine.pipeline(req); }
+      );
+      if (outcome.replayed) {
+        return { ...outcome.result, code: EngineCode.IDEMPOTENT_REPLAY };
+      }
+      return outcome.result;
+    }
     const existing = deps.idem.get(key, deps.clock());
     if (existing) {
       const cached = existing.result as OperationResult;

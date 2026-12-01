@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-js/master/packages/api/schema/stryker-schema.json",
+  "_comment": "Mutation testing via command runner: cada mutante roda a suite core+platform; falha = mutante morto.",
+  "packageManager": "npm",
+  "reporters": [
+    "clear-text",
+    "html",
+    "progress"
+  ],
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "npm run test:mutation-target"
+  },
+  "mutate": [
+    "dividapublica/src/money.ts",
+    "dividapublica/src/canonical.ts",
+    "dividapublica/src/dust.ts",
+    "dividapublica/src/invariants.ts",
+    "dividapublica/src/saga.ts"
+  ],
+  "concurrency": 4,
+  "timeoutMS": 60000,
+  "timeoutFactor": 1.5,
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 50
+  },
+  "incremental": true,
+  "incrementalFile": "dividapublica/reports/stryker-incremental.json",
+  "tempDirName": "stryker-tmp",
+  "cleanTempDir": "always"
+}

@@ -32,15 +32,17 @@ function nextRandom(): number {
   return seed / 4294967296;
 }
 
-check('fuzz 10.000 valores 1..1e10 conservam I1-I3', function () {
-  for (let i = 0; i < 10000; i++) {
+const FUZZ_ITERS = Number(process.env.LOWDATAESC_FUZZ_ITERS === undefined ? 10000 : process.env.LOWDATAESC_FUZZ_ITERS);
+
+check('fuzz ' + FUZZ_ITERS + ' valores 1..1e10 conservam I1-I3', function () {
+  for (let i = 0; i < FUZZ_ITERS; i++) {
     const total = 1 + Math.floor(nextRandom() * 1e10);
     assertConservation(total, [7500, 1700, 750, 50]);
   }
 });
 
-check('fuzz 10.000 com 3 buckets (bps distintos) conservam', function () {
-  for (let i = 0; i < 10000; i++) {
+check('fuzz ' + FUZZ_ITERS + ' com 3 buckets (bps distintos) conservam', function () {
+  for (let i = 0; i < FUZZ_ITERS; i++) {
     const total = 1 + Math.floor(nextRandom() * 1e10);
     assertConservation(total, [5000, 4999, 1]);
   }
