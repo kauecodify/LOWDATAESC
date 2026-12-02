@@ -109,6 +109,47 @@ export interface OutboxStore {
   markPoisoned(id: string, error: string, at: string): Promise<void>;
 }
 
+export interface LedgerEntryOp {
+  account: string;
+  isin?: string;
+  debit?: number;
+  credit?: number;
+  memo: string;
+}
+
+export interface LedgerStore {
+  ensureAccounts(tx: SqlExecutor | null, accounts: readonly string[], tenant: string): Promise<void>;
+  apply(tx: SqlExecutor, txId: string, tenant: string, ops: readonly LedgerEntryOp[]): Promise<Map<string, number>>;
+  balances(tx: SqlExecutor | null, accounts: readonly string[]): Promise<Map<string, number>>;
+}
+
+export interface StockStore {
+  ensureBond(tx: SqlExecutor | null, isin: string, initialStockMicro: number): Promise<void>;
+  debit(tx: SqlExecutor, isin: string, fractionMicro: number): Promise<number>;
+  credit(tx: SqlExecutor, isin: string, fractionMicro: number): Promise<number>;
+  stock(tx: SqlExecutor | null, isin: string): Promise<number>;
+}
+
+export class NegativeBalanceError extends Error {
+  readonly account: string;
+  readonly balance: number;
+  constructor(account: string, balance: number) {
+    super('NEGATIVE_BALANCE: conta ' + account + ' ficaria com ' + balance + ' centavos - transacao rejeitada sob lock');
+    this.name = 'NegativeBalanceError';
+    this.account = account;
+    this.balance = balance;
+  }
+}
+
+export class InsufficientStockDb extends Error {
+  readonly isin: string;
+  constructor(isin: string, stockMicro: number, requested: number) {
+    super('INSUFFICIENT_STOCK_DB: estoque de ' + isin + ' (' + stockMicro + ') insuficiente para baixa de ' + requested);
+    this.name = 'InsufficientStockDb';
+    this.isin = isin;
+  }
+}
+
 export interface HsmSignature {
   keyId: string;
   algorithm: 'HMAC-SHA256' | 'ECDSA-P256' | 'RSA-PSS';

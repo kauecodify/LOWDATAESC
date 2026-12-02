@@ -1,7 +1,8 @@
 import { canonicalJson } from '../canonical';
 import {
-  Clock, IdempotencyRecord, JournalEntryInput, JournalStore, OutboxRecord, OutboxRecordInput,
-  OutboxStore, PutIfAbsentOutcome, SagaStateRow, SqlExecutor, SystemClock
+  Clock, IdempotencyRecord, InsufficientStockDb, JournalEntryInput, JournalStore, LedgerEntryOp,
+  LedgerStore, NegativeBalanceError, OutboxRecord, OutboxRecordInput,
+  OutboxStore, PutIfAbsentOutcome, SagaStateRow, SqlExecutor, StockStore, SystemClock
 } from '../platform/ports';
 
 export interface FaultConfig {
@@ -233,6 +234,74 @@ export class InMemoryOutboxStore implements OutboxStore {
 
   publishedIds(): string[] {
     return Array.from(this.records.values()).filter(function (r) { return r.status === 'PUBLISHED'; }).map(function (r) { return r.id; });
+  }
+}
+
+export class InMemoryLedgerStore implements LedgerStore {
+  readonly balancesByAccount = new Map<string, number>();
+  readonly entries: Array<{ txId: string; tenant: string; op: LedgerEntryOp; at: string }> = [];
+
+  async ensureAccounts(_tx: SqlExecutor | null, accounts: readonly string[], _tenant: string): Promise<void> {
+    for (const account of accounts) {
+      if (!this.balancesByAccount.has(account)) this.balancesByAccount.set(account, 0);
+    }
+  }
+
+  async balances(_tx: SqlExecutor | null, accounts: readonly string[]): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    for (const account of accounts) {
+      out.set(account, this.balancesByAccount.get(account) || 0);
+    }
+    return out;
+  }
+
+  async apply(tx: SqlExecutor, txId: string, tenant: string, ops: readonly LedgerEntryOp[]): Promise<Map<string, number>> {
+    void tx;
+    const after = new Map<string, number>();
+    for (const [account, balance] of this.balancesByAccount) after.set(account, balance);
+    for (const op of ops) {
+      const current = after.get(op.account);
+      if (current === undefined) throw new Error('ESCROW_ACCOUNT_MISSING: ' + op.account);
+      const next = current + (op.credit || 0) - (op.debit || 0);
+      if (next < 0) throw new NegativeBalanceError(op.account, next);
+      after.set(op.account, next);
+    }
+    for (const [account, balance] of after) this.balancesByAccount.set(account, balance);
+    for (const op of ops) {
+      this.entries.push({ txId: txId, tenant: tenant, op: op, at: new Date().toISOString() });
+    }
+    return after;
+  }
+}
+
+export class InMemoryStockStore implements StockStore {
+  readonly stockByIsin = new Map<string, number>();
+
+  async ensureBond(_tx: SqlExecutor | null, isin: string, initialStockMicro: number): Promise<void> {
+    if (!this.stockByIsin.has(isin)) this.stockByIsin.set(isin, initialStockMicro);
+  }
+
+  async stock(_tx: SqlExecutor | null, isin: string): Promise<number> {
+    const v = this.stockByIsin.get(isin);
+    if (v === undefined) throw new Error('BOND_NOT_REGISTERED: ' + isin);
+    return v;
+  }
+
+  async debit(_tx: SqlExecutor, isin: string, fractionMicro: number): Promise<number> {
+    const current = this.stockByIsin.get(isin);
+    if (current === undefined) throw new Error('BOND_NOT_REGISTERED: ' + isin);
+    if (current < fractionMicro) throw new InsufficientStockDb(isin, current, fractionMicro);
+    const after = current - fractionMicro;
+    this.stockByIsin.set(isin, after);
+    return after;
+  }
+
+  async credit(_tx: SqlExecutor, isin: string, fractionMicro: number): Promise<number> {
+    const current = this.stockByIsin.get(isin);
+    if (current === undefined) throw new Error('BOND_NOT_REGISTERED: ' + isin);
+    const after = current + fractionMicro;
+    this.stockByIsin.set(isin, after);
+    return after;
   }
 }
 

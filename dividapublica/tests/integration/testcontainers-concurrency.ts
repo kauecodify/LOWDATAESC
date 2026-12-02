@@ -4,7 +4,8 @@ import * as path from 'node:path';
 import { execSync } from 'node:child_process';
 import { Pool } from 'pg';
 import Redis from 'ioredis';
-import { PgIdempotencyStore, PgJournalStore, PgOutboxStore, PgUnitOfWork } from '../../src/adapters/postgres-store';
+import { PgIdempotencyStore, PgJournalStore, PgLedgerStore, PgOutboxStore, PgStockStore, PgUnitOfWork } from '../../src/adapters/postgres-store';
+import { runTransactional } from '../../src/platform/transactional-executor';
 import { RedisDistributedLock } from '../../src/adapters/redis-lock';
 import { withDistributedIdempotency } from '../../src/platform/idempotency-distributed';
 import { DurableSaga } from '../../src/platform/saga-durable';
@@ -196,6 +197,73 @@ async function runSuite(pgPool: Pool, redis: Redis): Promise<void> {
     const phases = entries.map(function (e) { return e.step + ':' + e.phase; });
     assert.ok(phases.includes('aplica:OK'), 'falta OK no journal: ' + phases.join(','));
     assert.ok(phases.includes('aplica:UNDO'), 'falta UNDO no journal: ' + phases.join(','));
+  });
+
+  await check('saldo sob 100 clientes simultaneos no MESMO milissegundo: FOR UPDATE + SERIALIZABLE + retry = zero lost update, zero saldo negativo', async function () {
+    const ledger = new PgLedgerStore(pgPool);
+    const account = 'CONTA_CORRIDA-' + Date.now();
+    await ledger.ensureAccounts(null, [account], 'GOV');
+    await pgPool.query('UPDATE escrow_balances SET balance = 1000000 WHERE account = $1', [account]);
+
+    const operations = Array.from({ length: 100 }, function (_, i) {
+      const deposit = i % 2 === 0;
+      const amount = 1000 + i;
+      return runTransactional({ uow: new PgUnitOfWork(pgPool), maxRetries: 8 }, async function (tx) {
+        const ops = deposit
+          ? [{ account: account, credit: amount, memo: 'deposito-' + i }]
+          : [{ account: account, debit: amount, memo: 'saque-' + i }];
+        return ledger.apply(tx, 'tx-run-' + i, 'GOV', ops);
+      });
+    });
+    const settled = await Promise.allSettled(operations);
+    const fulfilled = settled.filter(function (r) { return r.status === 'fulfilled'; }).length;
+    const rejected = settled.filter(function (r) { return r.status === 'rejected'; });
+    const netExpected = Array.from({ length: 100 }, function (_, i) {
+      return i % 2 === 0 ? 1000 + i : -(1000 + i);
+    }).reduce(function (a, b) { return a + b; }, 0);
+
+    void rejected; void netExpected;
+    const finalRow = await pgPool.query<{ balance: string }>('SELECT balance FROM escrow_balances WHERE account = $1', [account]);
+    const finalBalance = Number(finalRow.rows[0].balance);
+    assert.ok(finalBalance >= 0, 'saldo negativo no fim: ' + finalBalance);
+    assert.ok(fulfilled >= 50, 'muitas transacoes abortadas mesmo com retry: ' + fulfilled + '/100');
+    const entriesRes = await pgPool.query<{ s: string }>('SELECT COALESCE(SUM(credit - debit), 0)::text AS s FROM escrow_entries WHERE account = $1', [account]);
+    const entriesNet = Number(entriesRes.rows[0].s);
+    assert.strictEqual(finalBalance, 1000000 + entriesNet,
+      'saldo final (' + finalBalance + ') divergiu do ledger aplicado (' + entriesNet + ') - lost update detectado');
+  });
+
+  await check('saque concorrente além do saldo: exatamente os saques cobertos passam, saldo nunca negativa', async function () {
+    const ledger = new PgLedgerStore(pgPool);
+    const account = 'CONTA_OVERDRAFT-' + Date.now();
+    await ledger.ensureAccounts(null, [account], 'GOV');
+    await pgPool.query('UPDATE escrow_balances SET balance = 5000 WHERE account = $1', [account]);
+    const withdrawals = Array.from({ length: 20 }, function (_, i) {
+      return runTransactional({ uow: new PgUnitOfWork(pgPool), maxRetries: 6 }, async function (tx) {
+        return ledger.apply(tx, 'tx-wd-' + i, 'GOV', [{ account: account, debit: 1000, memo: 'saque-' + i }]);
+      });
+    });
+    const settled = await Promise.allSettled(withdrawals);
+    const ok = settled.filter(function (r) { return r.status === 'fulfilled'; }).length;
+    assert.strictEqual(ok, 5, 'deveriam passar exatamente 5 saques de 1000 sobre saldo 5000; passaram ' + ok);
+    const finalRow = await pgPool.query<{ balance: string }>('SELECT balance FROM escrow_balances WHERE account = $1', [account]);
+    assert.strictEqual(Number(finalRow.rows[0].balance), 0, 'saldo deveria terminar exatamente em 0');
+  });
+
+  await check('baixa de estoque concorrente (mesmo ISIN, mesmo ms): FOR UPDATE serializa e CHECK impede estoque negativo', async function () {
+    const stock = new PgStockStore(pgPool);
+    const isin = 'BRSTNCLF1RC4-CONC-' + Date.now();
+    await stock.ensureBond(null, isin, 50000);
+    const debits = Array.from({ length: 60 }, function (_, i) {
+      return runTransactional({ uow: new PgUnitOfWork(pgPool), maxRetries: 6 }, async function (tx) {
+        return stock.debit(tx, isin, 1000);
+      });
+    });
+    const settled = await Promise.allSettled(debits);
+    const ok = settled.filter(function (r) { return r.status === 'fulfilled'; }).length;
+    assert.strictEqual(ok, 50, 'deveriam passar exatamente 50 baixas de 1000 micro sobre estoque 50000; passaram ' + ok);
+    const finalStock = await stock.stock(null, isin);
+    assert.strictEqual(finalStock, 0, 'estoque final deveria ser 0');
   });
 
   await check('UnitOfWork SERIALIZABLE impede lost update sob concorrencia', async function () {

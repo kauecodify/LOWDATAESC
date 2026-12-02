@@ -42,6 +42,19 @@ CREATE TABLE IF NOT EXISTS outbox_events (
 );
 CREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox_events (status, next_attempt_at);
 
+CREATE TABLE IF NOT EXISTS escrow_balances (
+  account    TEXT PRIMARY KEY,
+  tenant     TEXT NOT NULL DEFAULT '',
+  balance    BIGINT NOT NULL CHECK (balance >= 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS bond_stock (
+  isin        TEXT PRIMARY KEY,
+  stock_micro BIGINT NOT NULL CHECK (stock_micro >= 0),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS escrow_entries (
   seq        BIGSERIAL PRIMARY KEY,
   tx_id      TEXT NOT NULL,

@@ -39,6 +39,8 @@ jobs:
         run: npm run test:outbox
       - name: Chaos Testing (Saga + compensacao + recovery)
         run: npm run test:chaos
+      - name: Saldo transacional sob concorrencia (SERIALIZABLE + FOR UPDATE + retry)
+        run: npm run test:transactional
 
   integration-testcontainers:
     name: Testcontainers - PostgreSQL SERIALIZABLE + Redis (concorrencia 100+)

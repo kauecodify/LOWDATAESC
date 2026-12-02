@@ -4,7 +4,8 @@ import { DustLedgerImpl, DustPolicy } from './dust';
 import { DebtControlEngine, EngineDeps, WhitelistRejected } from './engine';
 import { EscrowTreasury } from './escrow-treasury';
 import { InMemoryIdempotencyStore } from './idempotency';
-import { DistributedLock, IdempotencyStoreAsync, OutboxStore, UnitOfWork, SqlExecutor } from './platform/ports';
+import { DistributedLock, IdempotencyStoreAsync, LedgerStore, OutboxStore, StockStore, UnitOfWork, SqlExecutor } from './platform/ports';
+import { TransactionalLedgerDeps } from './engine';
 import {
   addCents, assertCents, Cents, MicroFraction, mulDivFloor, splitByBps, subCents
 } from './money';
@@ -93,6 +94,12 @@ export interface DurableOverrides {
   outbox: OutboxStore;
   uow?: UnitOfWork;
   ledgerWriteSql?: (tx: SqlExecutor) => Promise<void>;
+  transactional?: {
+    uow: UnitOfWork;
+    ledger: LedgerStore;
+    stock?: StockStore;
+    maxRetries?: number;
+  };
 }
 
 export function createDebtControlStack(options?: {
@@ -166,7 +173,8 @@ export function createDebtControlStack(options?: {
     lock: options?.durable?.lock,
     outbox: options?.durable?.outbox,
     uow: options?.durable?.uow,
-    ledgerWriteSql: options?.durable?.ledgerWriteSql
+    ledgerWriteSql: options?.durable?.ledgerWriteSql,
+    transactional: options?.durable?.transactional as TransactionalLedgerDeps | undefined
   };
 
   return {

@@ -3,9 +3,11 @@ import { AuditChain } from './audit-chain';
 import { DustLedger, DustPolicy } from './dust';
 import { InvariantId, InvariantContext, assertAll, checkAll, InvariantViolation } from './invariants';
 import { buildKey, IdempotencyStore, withIdempotency } from './idempotency';
-import { OutboxRecordInput, OutboxStore, IdempotencyStoreAsync, DistributedLock, UnitOfWork, SqlExecutor } from './platform/ports';
+import { OutboxRecordInput, OutboxStore, IdempotencyStoreAsync, DistributedLock, UnitOfWork, SqlExecutor, LedgerEntryOp, LedgerStore, StockStore } from './platform/ports';
 import { withDistributedIdempotency } from './platform/idempotency-distributed';
 import { commitLedgerAndEvent } from './platform/outbox';
+import { runTransactional } from './platform/transactional-executor';
+import { withLock } from './platform/ports';
 import {
   AmortizationDep, buildSplitAmortSaga, EscrowDep, InsufficientStock, SplitAmortCtx, SplitDep
 } from './saga';
@@ -85,6 +87,37 @@ export interface EngineDeps {
   outbox?: OutboxStore;
   uow?: UnitOfWork;
   ledgerWriteSql?: (tx: SqlExecutor) => Promise<void>;
+  transactional?: TransactionalLedgerDeps;
+}
+
+export interface TransactionalLedgerDeps {
+  uow: UnitOfWork;
+  ledger: LedgerStore;
+  stock?: StockStore;
+  maxRetries?: number;
+}
+
+function escrowFullDebitOf(ctx: SplitAmortCtx): Cents {
+  const belowMin = ctx.fractionMicro < ctx.policy.minFractionMicro;
+  if (belowMin && ctx.policy.onBelowMinFraction === 'RETURN_TO_ORIGIN') {
+    return ctx.consumedCents;
+  }
+  return ctx.amortBucket;
+}
+
+export function buildLedgerOps(ctx: SplitAmortCtx, escrowAccount: string): LedgerEntryOp[] {
+  const ops: LedgerEntryOp[] = [];
+  if (ctx.amortBucket > 0) {
+    ops.push({ account: escrowAccount, isin: ctx.isin, credit: ctx.amortBucket, memo: 'saga escrow.credit' });
+  }
+  const debitAmount = escrowFullDebitOf(ctx);
+  if (debitAmount > 0) {
+    ops.push({ account: escrowAccount, isin: ctx.isin, debit: debitAmount, memo: 'saga escrow.debit' });
+  }
+  if (ctx.dustApplied > 0) {
+    ops.push({ account: 'DUST:' + ctx.tenant + ':' + ctx.isin, isin: ctx.isin, credit: ctx.dustApplied, memo: 'saga dust.apply' });
+  }
+  return ops;
 }
 
 export const ESCROW_AMORT_ACCOUNT = 'FUNDO_AMORTIZACAO_DIVIDA';
@@ -212,26 +245,34 @@ export class DebtControlEngine {
     }
 
     const seal = ctx.seal || { prevHash: '', recordHash: '', sequence: 0 };
-    if (deps.outbox) {
-      const record: OutboxRecordInput = {
-        eventId: 'EVT-' + req.txId,
-        tenant: req.tenant,
-        txId: req.txId,
-        eventType: 'AMORTIZACAO_PARCIAL_EXECUTADA',
-        payload: {
-          isin: req.isin,
-          grossCents: ctx.grossCents,
-          buckets: ctx.buckets,
-          fractionMicro: ctx.fractionMicro,
-          dustAppliedCents: ctx.dustApplied,
-          seal: seal
-        }
-      };
-      if (deps.uow) {
-        await commitLedgerAndEvent({ uow: deps.uow, ledgerWrite: deps.ledgerWriteSql || (async function () { void 0; }), outbox: deps.outbox, record: record });
-      } else {
-        await deps.outbox.enqueue(null, record, deps.clock());
+    const record: OutboxRecordInput | null = deps.outbox ? {
+      eventId: 'EVT-' + req.txId,
+      tenant: req.tenant,
+      txId: req.txId,
+      eventType: 'AMORTIZACAO_PARCIAL_EXECUTADA',
+      payload: {
+        isin: req.isin,
+        grossCents: ctx.grossCents,
+        buckets: ctx.buckets,
+        fractionMicro: ctx.fractionMicro,
+        dustAppliedCents: ctx.dustApplied,
+        seal: seal
       }
+    } : null;
+    if (deps.transactional) {
+      const t = deps.transactional;
+      const ledgerOps = buildLedgerOps(ctx, ESCROW_AMORT_ACCOUNT);
+      const outbox = deps.outbox;
+      const clock = deps.clock;
+      await runTransactional({ uow: t.uow, maxRetries: t.maxRetries }, async function (tx) {
+        if (ledgerOps.length > 0) await t.ledger.apply(tx, req.txId, req.tenant, ledgerOps);
+        if (t.stock && ctx.fractionMicro > 0) await t.stock.debit(tx, req.isin, ctx.fractionMicro);
+        if (outbox && record) await outbox.enqueue(tx, record, clock());
+      });
+    } else if (deps.uow) {
+      await commitLedgerAndEvent({ uow: deps.uow, ledgerWrite: deps.ledgerWriteSql || (async function () { void 0; }), outbox: deps.outbox!, record: record! });
+    } else if (deps.outbox && record) {
+      await deps.outbox.enqueue(null, record, deps.clock());
     }
     return {
       ok: true,
@@ -262,14 +303,21 @@ export class DebtControlEngine {
       canonical: function (v) { return JSON.stringify(v); }
     });
     if (deps.idemAsync && deps.lock) {
-      const outcome = await withDistributedIdempotency<OperationResult>(
-        { lock: deps.lock, store: deps.idemAsync, key: key, clock: { nowIso: deps.clock, sleep: function (ms) { return new Promise<void>(function (r) { setTimeout(r, ms); }); } } },
-        function () { return engine.pipeline(req); }
-      );
-      if (outcome.replayed) {
-        return { ...outcome.result, code: EngineCode.IDEMPOTENT_REPLAY };
+      const runIdempotent = function (): Promise<OperationResult> {
+        return withDistributedIdempotency<OperationResult>(
+          { lock: deps.lock!, store: deps.idemAsync!, key: key, clock: { nowIso: deps.clock, sleep: function (ms) { return new Promise<void>(function (r) { setTimeout(r, ms); }); } } },
+          function () { return engine.pipeline(req); }
+        ).then(function (outcome) {
+          if (outcome.replayed) {
+            return { ...outcome.result, code: EngineCode.IDEMPOTENT_REPLAY };
+          }
+          return outcome.result;
+        });
+      };
+      if (deps.transactional) {
+        return withLock(deps.lock, 'ledger:' + req.tenant + ':' + req.isin, 10_000, runIdempotent);
       }
-      return outcome.result;
+      return runIdempotent();
     }
     const existing = deps.idem.get(key, deps.clock());
     if (existing) {

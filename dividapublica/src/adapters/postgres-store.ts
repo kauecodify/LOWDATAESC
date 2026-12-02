@@ -1,6 +1,7 @@
 import {
-  IdempotencyRecord, JournalEntryInput, JournalStore, OutboxRecord, OutboxRecordInput,
-  OutboxStore, PutIfAbsentOutcome, SagaStateRow, SqlExecutor, UnitOfWork
+  IdempotencyRecord, InsufficientStockDb, JournalEntryInput, JournalStore, LedgerEntryOp,
+  LedgerStore, NegativeBalanceError, OutboxRecord, OutboxRecordInput,
+  OutboxStore, PutIfAbsentOutcome, SagaStateRow, SqlExecutor, StockStore, UnitOfWork
 } from '../platform/ports';
 
 export interface PgPoolLike {
@@ -74,6 +75,113 @@ export class PgIdempotencyStore {
 
 interface JournalRow {
   tx_id: string; step: string; phase: string; at: string; seq: string;
+}
+
+interface BalanceRow { account: string; balance: string; }
+
+export class PgLedgerStore implements LedgerStore {
+  constructor(private readonly pool: PgPoolLike) {}
+
+  async ensureAccounts(tx: SqlExecutor | null, accounts: readonly string[], tenant: string): Promise<void> {
+    const executor = tx || this.pool;
+    for (const account of accounts) {
+      await executor.query(
+        'INSERT INTO escrow_balances (account, tenant, balance) VALUES ($1, $2, 0) ON CONFLICT (account) DO NOTHING',
+        [account, tenant]
+      );
+    }
+  }
+
+  async balances(tx: SqlExecutor | null, accounts: readonly string[]): Promise<Map<string, number>> {
+    const executor = tx || this.pool;
+    const res = await executor.query<BalanceRow>(
+      'SELECT account, balance FROM escrow_balances WHERE account = ANY($1)',
+      [accounts as unknown as string[]]
+    );
+    const map = new Map<string, number>();
+    for (const row of res.rows) map.set(row.account, Number(row.balance));
+    return map;
+  }
+
+  async apply(tx: SqlExecutor, txId: string, tenant: string, ops: readonly LedgerEntryOp[]): Promise<Map<string, number>> {
+    if (ops.length === 0) return new Map();
+    const accounts = Array.from(new Set(ops.map(function (o) { return o.account; }))).sort();
+    const locked = await tx.query<BalanceRow>(
+      'SELECT account, balance FROM escrow_balances WHERE account = ANY($1) ORDER BY account FOR UPDATE',
+      [accounts as unknown as string[]]
+    );
+    const balances = new Map<string, number>();
+    for (const row of locked.rows) balances.set(row.account, Number(row.balance));
+    for (const account of accounts) {
+      if (!balances.has(account)) {
+        throw new Error('ESCROW_ACCOUNT_MISSING: conta ' + account + ' nao registrada (chame ensureAccounts)');
+      }
+    }
+    const after = new Map(balances);
+    for (const op of ops) {
+      const debit = op.debit === undefined ? 0 : op.debit;
+      const credit = op.credit === undefined ? 0 : op.credit;
+      const next = after.get(op.account)! + credit - debit;
+      if (!Number.isInteger(next)) throw new Error('LEDGER_NON_INTEGER: lancamento nao inteiro para ' + op.account);
+      if (next < 0) throw new NegativeBalanceError(op.account, next);
+      after.set(op.account, next);
+    }
+    for (const account of accounts) {
+      await tx.query('UPDATE escrow_balances SET balance = $2, updated_at = now() WHERE account = $1', [account, after.get(account)!]);
+    }
+    for (const op of ops) {
+      await tx.query(
+        'INSERT INTO escrow_entries (tx_id, tenant, account, isin, debit, credit, memo) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [txId, tenant, op.account, op.isin || null, op.debit === undefined ? 0 : op.debit, op.credit === undefined ? 0 : op.credit, op.memo]
+      );
+    }
+    return after;
+  }
+}
+
+interface StockRow { isin: string; stock_micro: string; }
+
+export class PgStockStore implements StockStore {
+  constructor(private readonly pool: PgPoolLike) {}
+
+  async ensureBond(tx: SqlExecutor | null, isin: string, initialStockMicro: number): Promise<void> {
+    const executor = tx || this.pool;
+    await executor.query(
+      'INSERT INTO bond_stock (isin, stock_micro) VALUES ($1, $2) ON CONFLICT (isin) DO NOTHING',
+      [isin, initialStockMicro]
+    );
+  }
+
+  async stock(tx: SqlExecutor | null, isin: string): Promise<number> {
+    const executor = tx || this.pool;
+    const res = await executor.query<StockRow>('SELECT stock_micro FROM bond_stock WHERE isin = $1', [isin]);
+    if (res.rows.length === 0) throw new Error('BOND_NOT_REGISTERED: ' + isin);
+    return Number(res.rows[0].stock_micro);
+  }
+
+  async debit(tx: SqlExecutor, isin: string, fractionMicro: number): Promise<number> {
+    const res = await tx.query<StockRow>(
+      'SELECT stock_micro FROM bond_stock WHERE isin = $1 FOR UPDATE',
+      [isin]
+    );
+    if (res.rows.length === 0) throw new Error('BOND_NOT_REGISTERED: ' + isin);
+    const current = Number(res.rows[0].stock_micro);
+    if (current < fractionMicro) throw new InsufficientStockDb(isin, current, fractionMicro);
+    const after = current - fractionMicro;
+    await tx.query('UPDATE bond_stock SET stock_micro = $2, updated_at = now() WHERE isin = $1', [isin, after]);
+    return after;
+  }
+
+  async credit(tx: SqlExecutor, isin: string, fractionMicro: number): Promise<number> {
+    const res = await tx.query<StockRow>(
+      'SELECT stock_micro FROM bond_stock WHERE isin = $1 FOR UPDATE',
+      [isin]
+    );
+    if (res.rows.length === 0) throw new Error('BOND_NOT_REGISTERED: ' + isin);
+    const after = Number(res.rows[0].stock_micro) + fractionMicro;
+    await tx.query('UPDATE bond_stock SET stock_micro = $2, updated_at = now() WHERE isin = $1', [isin, after]);
+    return after;
+  }
 }
 
 export class PgJournalStore implements JournalStore {

@@ -23,12 +23,13 @@
     "test:signature": "ts-node dividapublica/tests/validate-signature.ts",
     "test:outbox": "ts-node dividapublica/tests/validate-outbox.ts",
     "test:chaos": "ts-node dividapublica/tests/validate-chaos-saga.ts",
-    "test:platform": "npm run test:resilience && npm run test:external-adapters && npm run test:pii-mask && npm run test:signature && npm run test:outbox && npm run test:chaos",
+    "test:platform": "npm run test:resilience && npm run test:external-adapters && npm run test:pii-mask && npm run test:signature && npm run test:outbox && npm run test:chaos && npm run test:transactional",
     "test:core": "npm run test:money && npm run test:dust && npm run validate:dividapublica",
     "test:integration": "ts-node dividapublica/tests/integration/testcontainers-concurrency.ts",
     "test:mutation-target": "LOWDATAESC_FUZZ_ITERS=200 npm run test:money && npm run test:dust && npm run validate:dividapublica && npm run test:chaos",
     "test:mutation": "stryker run dividapublica/stryker.conf.json",
-    "quality-gate": "npm run typecheck && npm run test:core && npm run test:platform && npm run test:integration"
+    "quality-gate": "npm run typecheck && npm run test:core && npm run test:platform && npm run test:integration",
+    "test:transactional": "ts-node dividapublica/tests/validate-transactional-ledger.ts"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
