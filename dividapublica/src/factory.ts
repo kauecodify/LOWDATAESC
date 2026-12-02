@@ -4,6 +4,7 @@ import { DustLedgerImpl, DustPolicy } from './dust';
 import { DebtControlEngine, EngineDeps, WhitelistRejected } from './engine';
 import { EscrowTreasury } from './escrow-treasury';
 import { InMemoryIdempotencyStore } from './idempotency';
+import { DistributedLock, IdempotencyStoreAsync, OutboxStore, UnitOfWork, SqlExecutor } from './platform/ports';
 import {
   addCents, assertCents, Cents, MicroFraction, mulDivFloor, splitByBps, subCents
 } from './money';
@@ -86,6 +87,14 @@ export interface DebtControlStack {
   deps: EngineDeps;
 }
 
+export interface DurableOverrides {
+  idemAsync: IdempotencyStoreAsync;
+  lock: DistributedLock;
+  outbox: OutboxStore;
+  uow?: UnitOfWork;
+  ledgerWriteSql?: (tx: SqlExecutor) => Promise<void>;
+}
+
 export function createDebtControlStack(options?: {
   clock?: () => string;
   policy?: DustPolicy;
@@ -94,6 +103,7 @@ export function createDebtControlStack(options?: {
   initialStockMicro?: number;
   antifraudMinScore?: number;
   whitelist?: { tenantId: string; allowedOperations: readonly string[]; bondsWhitelist: readonly string[] };
+  durable?: DurableOverrides;
 }): DebtControlStack {
   const clock = options?.clock || function () { return new Date().toISOString(); };
   const policy = options?.policy || DUST_POLICY_DEFAULT;
@@ -151,7 +161,12 @@ export function createDebtControlStack(options?: {
     policy: policy,
     clock: clock,
     bps: bps,
-    minAntifraudScore: minScore
+    minAntifraudScore: minScore,
+    idemAsync: options?.durable?.idemAsync,
+    lock: options?.durable?.lock,
+    outbox: options?.durable?.outbox,
+    uow: options?.durable?.uow,
+    ledgerWriteSql: options?.durable?.ledgerWriteSql
   };
 
   return {
