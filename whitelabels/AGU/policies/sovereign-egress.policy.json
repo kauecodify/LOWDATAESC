@@ -1,0 +1,74 @@
+{
+  "policyId": "AGU-SOV-001",
+  "version": "1.0.0",
+  "description": "Politica de rede Zero-Trust e egress da whitelabel AGU. Zona IA_GPU e DADOS_SIGILOSOS operam sem qualquer egress para a internet publica (air-gapped); todo trafego leste-oeste exige mTLS; DNS somente resolvers internos.",
+  "zones": {
+    "DMZ": {
+      "egressInternet": true,
+      "ingressFromInternet": true,
+      "mtls": false,
+      "controls": ["WAF", "rate-limit 5000 rps", "geo-fencing"]
+    },
+    "APLICACAO_CORE": {
+      "egressInternet": false,
+      "ingressFromInternet": false,
+      "mtls": true,
+      "controls": ["SPIFFE/SPIRE mTLS", "OPA sidecar", "NetworkPolicy default-deny"]
+    },
+    "DADOS_SIGILOSOS": {
+      "egressInternet": false,
+      "ingressFromInternet": false,
+      "mtls": true,
+      "controls": ["AES-256-GCM at-rest", "HSM FIPS 140-3 L3 key custody", "WORM Object Lock"]
+    },
+    "IA_GPU": {
+      "egressInternet": false,
+      "ingressFromInternet": false,
+      "mtls": true,
+      "controls": ["egress deny-all", "vetor local Milvus/Qdrant", "vLLM sem telemetria externa", "pipelines de anonimizacao"]
+    }
+  },
+  "egress": {
+    "defaultAction": "DENY_ALL",
+    "allowlist": [
+      { "from": "APLICACAO_CORE", "to": "DADOS_SIGILOSOS", "port": 5432, "protocol": "TCP", "note": "PostgreSQL intra-site" },
+      { "from": "APLICACAO_CORE", "to": "DADOS_SIGILOSOS", "port": 6379, "protocol": "TCP", "note": "Redis locks/idempotencia" },
+      { "from": "IA_GPU", "to": "DADOS_SIGILOSOS", "port": 19530, "protocol": "TCP", "note": "Milvus vetores locais" },
+      { "from": "IA_GPU", "to": "IA_GPU", "port": 8000, "protocol": "TCP", "note": "vLLM intra-zona" },
+      { "from": "*", "to": "resolver-interno", "port": 53, "protocol": "UDP/TCP", "note": "somente DNS soberano" }
+    ],
+    "deny": [
+      { "from": "IA_GPU", "to": "0.0.0.0/0", "note": "nenhum egress de pods de IA para a internet" },
+      { "from": "DADOS_SIGILOSOS", "to": "0.0.0.0/0", "note": "nenhum egress da zona de dados sigilosos" },
+      { "from": "APLICACAO_CORE", "to": "0.0.0.0/0", "note": "nenhum egress direto do core para internet (via DMZ apenas)" }
+    ]
+  },
+  "zeroTrust": {
+    "serviceMesh": "mTLS OBRIGATORIO (SPIFFE/SVID X.509, TLS 1.3)",
+    "iam": "soberano, federado com gov.br, sem depender de IdP estrangeiro",
+    "deviceTrust": ["device fingerprint", "behavioral analytics", "liveness"],
+    "crypto": {
+      "transport": "TLS 1.3",
+      "atRest": "AES-256-GCM",
+      "signing": "ECDSA-P384 / RSA-4096",
+      "hash": "SHA-384 (trilha) / SHA-256 (cadeias de auditoria)"
+    },
+    "hsm": {
+      "standard": "FIPS 140-3 Level 3",
+      "custody": "EXCLUSIVA_DO_ORGAO",
+      "rotationDays": 90
+    }
+  },
+  "worm": {
+    "storageMode": "OBJECT_LOCK_COMPLIANCE",
+    "retentionYears": 7,
+    "legalHold": true,
+    "airGapVault": "VAULT-AGU-AIRGAP-01"
+  },
+  "enforcement": {
+    "kubernetesNetworkPolicy": "default-deny ingress+egress por namespace; allowlist explicita",
+    "opaGatekeeper": "negar pods sem sidecar mTLS/sem label de zona",
+    "egressProbeSeconds": 60,
+    "violationAction": "BLOCK_AND_ALERT_SOC"
+  }
+}

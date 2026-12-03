@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: LOWDATAESC AGU Sovereign API
+  version: 1.0.0
+  description: >
+    API do plano de controle soberano da whitelabel AGU: cruzamento divida
+    publica x reforma fiscal (EC 132), custodia escrow segregada, pools de
+    rendimento, planejamento de capacidade Sapiens, failover multi-site (RPO 0)
+    e auditoria WORM. Ambiente air-gapped; toda chamada exige mTLS (SPIFFE/SVID
+    X.509, TLS 1.3) e token IAM soberano.
+servers:
+  - url: https://control.agu.gov.br.internal/api/v1
+security:
+  - mtlsSpiffe: []
+paths:
+  /cross/simulate:
+    post:
+      summary: Cruza divida publica (Split Payment D-0, LFT) com a reforma fiscal (EC 132/2023)
+      operationId: simulateCross
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DebtFiscalCrossInput'
+      responses:
+        '200':
+          description: Trajetoria deterministica de amortizacao
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebtFiscalCrossResult'
+        '400':
+          description: Entrada invalida (ano, politica de bps ou titulo fora da whitelist)
+  /escrow/route:
+    post:
+      summary: Roteia alocacao anual para contas escrow segregadas (Camada 6)
+      operationId: routeEscrow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenantSlug, projection]
+              properties:
+                tenantSlug: { type: string }
+                projection: { $ref: '#/components/schemas/YearCrossProjection' }
+      responses:
+        '200':
+          description: Alocacao roteada com trilha WORM encadeada
+  /pools/{poolId}/settle:
+    post:
+      summary: Liquida rendimento diario do pool (accrual bps, dayIndex monotonic)
+      operationId: settlePool
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dayIndex]
+              properties:
+                dayIndex: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Settlement unico por (poolId, dayIndex); replay retorna 409
+        '409':
+          description: DAY_REPLAY - dia ja liquidado
+  /capacity/plan:
+    post:
+      summary: Dimensiona armazenamento WORM, computacao e GPU para o Sapiens
+      operationId: planCapacity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SapiensCapacityInput'
+      responses:
+        '200':
+          description: Plano de capacidade com checks de soberania
+  /control/failover:
+    post:
+      summary: Executa etapa do plano de failover multi-site (RPO 0)
+      operationId: failover
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [step, health]
+              properties:
+                step:
+                  type: string
+                  enum: [TRIGGER, PROMOTE, FAILBACK, COMPLETE]
+                reason: { type: string }
+                health: { $ref: '#/components/schemas/SiteHealth' }
+      responses:
+        '200':
+          description: Transicao executada e registrada em auditoria
+        '409':
+          description: Transicao invalida, quorum perdido ou RPO violado
+  /policy/verify:
+    post:
+      summary: Verifica baseline de soberania (air-gap, WORM, HSM FIPS 140-3, LGPD)
+      operationId: verifyPolicy
+      responses:
+        '200':
+          description: Baseline conforme (fail-closed em caso de desvio)
+  /audit/verify:
+    get:
+      summary: Verifica a cadeia de auditoria WORM do tenant
+      operationId: verifyAudit
+      responses:
+        '200':
+          description: Cadeia integra (recomputacao cega dos hashes)
+components:
+  securitySchemes:
+    mtlsSpiffe:
+      type: mutualTLS
+      description: mTLS obrigatorio com SVID SPIFFE X.509 (TLS 1.3)
+  schemas:
+    SplitPolicyBpsInput:
+      type: object
+      required: [netReceiverBps, taxSplitBps, debtAmortizationEscrowBps, infraAuditFeeBps]
+      properties:
+        netReceiverBps: { type: integer, minimum: 0 }
+        taxSplitBps: { type: integer, minimum: 0 }
+        debtAmortizationEscrowBps: { type: integer, minimum: 0 }
+        infraAuditFeeBps: { type: integer, minimum: 0 }
+    DebtFiscalCrossInput:
+      type: object
+      required: [tenantSlug, b2gTenant, operationId, startYear, years, initialBaseCents, initialDebtStockCents, bondIsin, splitPolicy]
+      properties:
+        tenantSlug: { type: string }
+        operationId: { type: string, example: SPLIT_D0_AMORTIZACAO_LFT }
+        startYear: { type: integer, minimum: 2026, maximum: 2033 }
+        years: { type: integer, minimum: 1, maximum: 8 }
+        annualGrowthBps: { type: integer, minimum: 0 }
+        impostoSeletivoBps: { type: integer, minimum: 0 }
+        initialBaseCents: { type: string, description: 'centavos bigint em string' }
+        initialDebtStockCents: { type: string, description: 'centavos bigint em string' }
+        bondIsin: { type: string, example: BRSTNCLF1RC4 }
+        splitPolicy: { $ref: '#/components/schemas/SplitPolicyBpsInput' }
+    YearCrossProjection:
+      type: object
+      properties:
+        year: { type: integer }
+        phase: { type: string }
+        baseCents: { type: string }
+        debtAmortizationEscrowCents: { type: string }
+        debtStockAfterCents: { type: string }
+        exactMatch: { type: boolean }
+    DebtFiscalCrossResult:
+      type: object
+      properties:
+        horizonYears: { type: array, items: { type: integer } }
+        totals:
+          type: object
+          properties:
+            totalAmortizedCents: { type: string }
+            finalDebtStockCents: { type: string }
+            debtReductionBps: { type: integer }
+            conservationExact: { type: boolean }
+        reformaFiscal:
+          type: object
+          properties:
+            ibsIntegralFromYear: { type: integer, example: 2033 }
+            cbsFullRateBps: { type: integer, example: 880 }
+            ibsFullRateBps: { type: integer, example: 1770 }
+        evidenceHash: { type: string }
+    SapiensCapacityInput:
+      type: object
+      required: [tenantSlug, documentsTotal, avgDocumentKb, replicationFactor, activeUsers, dailyIntimations]
+      properties:
+        tenantSlug: { type: string }
+        documentsTotal: { type: integer, example: 2000000000 }
+        avgDocumentKb: { type: integer, example: 512 }
+        replicationFactor: { type: integer, minimum: 1 }
+        wormRetentionYears: { type: integer, minimum: 1 }
+        activeUsers: { type: integer, example: 100000 }
+        dailyIntimations: { type: integer, example: 110000 }
+        llmTokensPerDay: { type: integer }
+        airGapped: { type: boolean }
+    SiteHealth:
+      type: object
+      required: [siteId, replicationLagSeconds, quorumNodesOnline, quorumRequired, witnessOnline]
+      properties:
+        siteId: { type: string }
+        replicationLagSeconds: { type: integer, minimum: 0 }
+        quorumNodesOnline: { type: integer }
+        quorumRequired: { type: integer }
+        witnessOnline: { type: boolean }

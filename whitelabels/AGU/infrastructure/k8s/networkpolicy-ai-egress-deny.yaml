@@ -1,0 +1,125 @@
+# =============================================================================
+# Kubernetes NetworkPolicy — whitelabel AGU (zona IA_GPU)
+# Regra rigorosa: bloqueia TODO trafego de saida (egress) para a internet
+# publica nos pods de processamento de IA. Apenas comunicacao interna
+# autorizada: DNS soberano, vetores locais (Milvus/Qdrant) e vLLM intra-zona.
+# Aplicar com: kubectl apply -f networkpolicy-ai-egress-deny.yaml
+# =============================================================================
+
+# 1) Default-deny total (ingress + egress) na zona de IA
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agu-ai-default-deny-all
+  namespace: agu-ai-soberana
+  labels:
+    whitelabel: agu
+    zone: IA_GPU
+    policy: AGU-SOV-001
+spec:
+  podSelector: {} # aplica a todos os pods da zona IA_GPU
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# 2) Egress exclusivo para DNS interno soberano (CoreDNS gov)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agu-ai-allow-dns-internal-only
+  namespace: agu-ai-soberana
+  labels:
+    whitelabel: agu
+    zone: IA_GPU
+spec:
+  podSelector:
+    matchLabels:
+      zone: IA_GPU
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 3) Egress para banco vetorial local (Milvus) na zona DADOS_SIGILOSOS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agu-ai-allow-milvus-local
+  namespace: agu-ai-soberana
+spec:
+  podSelector:
+    matchLabels:
+      zone: IA_GPU
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              whitelabel: agu
+              zone: DADOS_SIGILOSOS
+          podSelector:
+            matchLabels:
+              app: milvus
+      ports:
+        - protocol: TCP
+          port: 19530
+        - protocol: TCP
+          port: 9091
+---
+# 4) Egress intra-zona para motor de inferencia vLLM (sem telemetria externa)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agu-ai-allow-vllm-intra-zone
+  namespace: agu-ai-soberana
+spec:
+  podSelector:
+    matchLabels:
+      zone: IA_GPU
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: vllm
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+# 5) Ingress restrito: so o gateway de aplicacao core (mTLS SPIFFE) acessa IA
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agu-ai-restricted-ingress-from-core
+  namespace: agu-ai-soberana
+spec:
+  podSelector:
+    matchLabels:
+      zone: IA_GPU
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              whitelabel: agu
+              zone: APLICACAO_CORE
+          podSelector:
+            matchLabels:
+              app: lowdataesc-gateway
+      ports:
+        - protocol: TCP
+          port: 8000

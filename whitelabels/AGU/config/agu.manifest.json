@@ -1,0 +1,164 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-01T00:00:00.000Z",
+  "description": "Manifest declarativo da whitelabel AGU (Advocacia-Geral da Uniao) do LOWDATAESC. Data Center Soberano inaugurado em 2026-12-01 (investimento R$ 176 mi dentro de pacote de R$ 591 mi em TI 2023-2025). Ambiente air-gapped hibrido para IA propria sobre dados sigilosos e processos sob segredo de justica, sustentando o Sapiens (2 bi de documentos, 100 mil usuarios, 110 mil intimacoes/dia) com armazenamento distribuido, imutabilidade WORM e DR multi-site.",
+  "organization": {
+    "name": "Advocacia-Geral da Uniao (AGU)",
+    "slug": "agu",
+    "operatorScope": "B2G",
+    "tenantId": "GOV-BR-AGU-01",
+    "dataCenterInauguration": "2026-12-01",
+    "itInvestment2023_2025BrlCents": "59100000000",
+    "dataCenterInvestmentBrlCents": "17600000000"
+  },
+  "sovereignty": {
+    "airGapped": true,
+    "deploymentModel": "NUVEM_PRIVADA_GOVERNAMENTAL_HIBRIDA",
+    "foreignCloudDependency": "NONE",
+    "hsm": {
+      "enabled": true,
+      "fipsLevel": "FIPS 140-3 Level 3",
+      "keyCustody": "EXCLUSIVA_DO_ORGAO",
+      "algorithms": ["AES-256-GCM", "RSA-4096", "ECDSA-P384", "SHA-384"]
+    },
+    "worm": {
+      "enabled": true,
+      "storageMode": "OBJECT_LOCK_COMPLIANCE",
+      "retentionYears": 7,
+      "legalHold": true
+    },
+    "audit": {
+      "hashAlgorithm": "SHA-256",
+      "signedLogs": true,
+      "immutable": true,
+      "externalAnchor": true
+    },
+    "lgpd": {
+      "lawfulBasis": "execucao_de_politicas_publicas_art23",
+      "piiMasking": true,
+      "dataResidency": "BR",
+      "dsrApi": true
+    }
+  },
+  "capacity": {
+    "documentsTotal": 2000000000,
+    "activeUsers": 100000,
+    "dailyIntimations": 110000,
+    "sapiensPlatform": {
+      "name": "SAPIENS",
+      "documentsTotal": 2000000000,
+      "dailyIntimations": 110000,
+      "availabilityTargetPct": 99.99
+    },
+    "storage": {
+      "distributed": true,
+      "replicationFactor": 3,
+      "avgDocumentKb": 512,
+      "annualGrowthPct": 18
+    },
+    "ai": {
+      "gpuClusterDedicated": true,
+      "inferenceMode": "LOCAL_AIR_GAPPED",
+      "trainingMode": "LOCAL_AIR_GAPPED",
+      "secretJusticeDataAllowed": true
+    }
+  },
+  "sites": [
+    {
+      "id": "DC-AGU-BRASILIA-01",
+      "label": "Data Center Soberano AGU - Site Principal (Brasilia)",
+      "role": "PRIMARY",
+      "mode": "ATIVO_ATIVO_SINCRONO",
+      "rpoTargetSeconds": 0,
+      "rtoTargetMinutes": 15
+    },
+    {
+      "id": "DC-AGU-SECUNDARIO-01",
+      "label": "Data Center Secundario AGU - Site de DR (regiao distante)",
+      "role": "SECONDARY",
+      "mode": "ATIVO_PASSIVO_SINCRONO",
+      "rpoTargetSeconds": 0,
+      "rtoTargetMinutes": 15
+    },
+    {
+      "id": "VAULT-AGU-AIRGAP-01",
+      "label": "Air-Gapped Vault AGU - backups geodistribuidos imutaveis",
+      "role": "VAULT",
+      "mode": "OFFLINE_WORM",
+      "rpoTargetSeconds": 86400,
+      "rtoTargetMinutes": 240
+    }
+  ],
+  "zones": [
+    { "id": "DMZ", "egressInternet": true, "ingressFromInternet": true, "mtls": false },
+    { "id": "APLICACAO_CORE", "egressInternet": false, "ingressFromInternet": false, "mtls": true },
+    { "id": "DADOS_SIGILOSOS", "egressInternet": false, "ingressFromInternet": false, "mtls": true },
+    { "id": "IA_GPU", "egressInternet": false, "ingressFromInternet": false, "mtls": true }
+  ],
+  "pools": [
+    {
+      "poolId": "POOL-AGU-AMORT-LFT",
+      "purpose": "AMORTIZACAO_DIVIDA_LFT",
+      "dailyRateBps": 2,
+      "targetEscrowAccount": "escrow:agu-dr-stn:DEBT_AMORTIZATION_ESCROW"
+    },
+    {
+      "poolId": "POOL-AGU-INFRA-AUDIT",
+      "purpose": "INFRA_AUDIT_SOBERANA",
+      "dailyRateBps": 1,
+      "targetEscrowAccount": "escrow:agu-dr-stn:INFRA_AUDIT_FEE"
+    },
+    {
+      "poolId": "POOL-AGU-RESERVA-B2G",
+      "purpose": "RESERVA_LIQUIDEZ_B2G",
+      "dailyRateBps": 1,
+      "targetEscrowAccount": "escrow:agu-dr-stn:TAX_SPLIT"
+    }
+  ],
+  "tenants": [
+    {
+      "slug": "agu-sapiens",
+      "name": "AGU - Sistema Sapiens (consultoria juridica federal)",
+      "status": "homologated",
+      "zones": ["APLICACAO_CORE", "DADOS_SIGILOSOS", "IA_GPU"],
+      "primarySite": "DC-AGU-BRASILIA-01",
+      "modules": ["CRUZAMENTO_DIVIDA_REFORMA", "PLANEJAMENTO_CAPACIDADE", "MOTORIZACAO_CONTROLE"]
+    },
+    {
+      "slug": "agu-dados-sigilosos",
+      "name": "AGU - Ambientes de sigilo processual e segredo de justica",
+      "status": "homologated",
+      "zones": ["DADOS_SIGILOSOS", "IA_GPU"],
+      "primarySite": "DC-AGU-BRASILIA-01",
+      "modules": ["MOTORIZACAO_CONTROLE"]
+    },
+    {
+      "slug": "agu-dr-stn",
+      "name": "AGU x STN - Split Payment D-0 com amortizacao da divida publica",
+      "status": "sandbox",
+      "zones": ["APLICACAO_CORE", "DADOS_SIGILOSOS"],
+      "primarySite": "DC-AGU-BRASILIA-01",
+      "modules": ["CRUZAMENTO_DIVIDA_REFORMA", "MOTORIZACAO_CONTROLE"]
+    }
+  ],
+  "featureFlags": {
+    "debt_fiscal_cross": true,
+    "sapiens_capacity_planner": true,
+    "sovereign_failover": true,
+    "egress_deny_enforcement": true,
+    "air_gap_enforcement": true,
+    "worm_object_lock": true,
+    "hsm_fips140_3": true,
+    "lgpd_dsr_api": true,
+    "nemotron_local_inference": true,
+    "stn_split_d0_bridge": true
+  },
+  "platformDefaults": {
+    "hashAlgorithm": "SHA-256",
+    "moneyUnit": "CENTAVOS_BIGINT_STRING",
+    "ratesUnit": "BPS_INTEGER",
+    "lowDataMode": true,
+    "tls": "TLS 1.3",
+    "serviceMesh": "mTLS OBRIGATORIO"
+  }
+}
