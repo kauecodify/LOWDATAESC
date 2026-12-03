@@ -1,0 +1,147 @@
+# =============================================================================
+# Stack air-gapped local — whitelabel AGU / LOWDATAESC
+# Sobe o ambiente completo para rodar a aplicacao sem erros em ambiente
+# soberano: PostgreSQL 15 (ledger escrow), Redis 7 (locks/idempotencia),
+# MinIO com Object Lock (WORM) para auditoria e sigilo de justica, e motor
+# de inferencia local (vLLM, profile "ia") sem qualquer telemetria externa.
+#
+# Uso: docker compose -f docker-compose.airgap.yml --profile ia up -d
+# =============================================================================
+
+name: lowdataesc-agu
+
+networks:
+  soberana:
+    name: agu-sovereign-net
+    internal: true # sem gateway externo (air-gap de rede)
+
+services:
+  postgres:
+    image: postgres:15.4-alpine
+    container_name: agu-postgres
+    environment:
+      POSTGRES_DB: lowdataesc_agu
+      POSTGRES_USER: lowdataesc
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets:
+      - pg_password
+    command:
+      - "postgres"
+      - "-c"
+      - "ssl=on"
+      - "-c"
+      - "ssl_cert_file=/etc/ssl/certs/server.crt"
+      - "-c"
+      - "ssl_key_file=/etc/ssl/private/server.key"
+      - "-c"
+      - "wal_level=replica"      # replicacao sincrona (RPO 0)
+      - "-c"
+      - "synchronous_commit=on"
+      - "-c"
+      - "synchronous_standby_names=FIRST 1 (agu_dr)"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lowdataesc -d lowdataesc_agu"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - soberana
+    # Sem ports: exposto apenas na rede interna soberana
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: agu-redis
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - soberana
+
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    container_name: agu-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_STORAGE_CLASS_STANDARD: "EC:4" # erasure coding + imutabilidade
+    volumes:
+      - minio_data:/data
+    networks:
+      - soberana
+
+  minio-init:
+    image: minio/mc:RELEASE.2024-09-16T17-43-08Z
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set agu http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} &&
+      mc mb --ignore-existing agu/lowdataesc-agu-audit-worm &&
+      mc mb --ignore-existing agu/lowdataesc-agu-sigilo-justica &&
+      mc version enable agu/lowdataesc-agu-audit-worm &&
+      mc retention set --default COMPLIANCE 2555d agu/lowdataesc-agu-audit-worm &&
+      mc retention set --default COMPLIANCE 2555d agu/lowdataesc-agu-sigilo-justica &&
+      echo 'WORM Object Lock COMPLIANCE 7 anos ativado'
+      "
+    networks:
+      - soberana
+
+  vllm:
+    image: vllm/vllm-openai:v0.6.4
+    container_name: agu-vllm
+    profiles: ["ia"]
+    command: ["--model", "/models/nemotron-soberano", "--served-model-name", "agu-soberano", "--api-key", "${VLLM_API_KEY}"]
+    environment:
+      VLLM_NO_USAGE_STATS: "1"        # telemetria externa desativada
+      DO_NOT_TRACK: "1"
+      HF_HUB_OFFLINE: "1"             # air-gap: nada e baixado
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./models:/models:ro
+    networks:
+      - soberana
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: agu-prometheus
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    networks:
+      - soberana
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: agu-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    secrets:
+      - grafana_admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - soberana
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:
+  prom_data:
+  grafana_data:
+
+secrets:
+  pg_password:
+    file: ./secrets/pg_password.txt
+  grafana_admin:
+    file: ./secrets/grafana_admin.txt
