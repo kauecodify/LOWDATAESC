@@ -84,16 +84,24 @@ npm run build          # typecheck + build de produção
 ## Golden reference (sem build)
 
 `App/index.html` é autossuficiente (Google Fonts + Web Crypto + JS nativo) e replica
-os dois painéis com a estética verde "Matrix". Funciona de duas formas:
+os dois painéis com a camada whitelabel AGU (azul #1351B4 + ouro #FFCD07, logomark,
+badge SIMULAÇÃO obrigatório, watermark e disclaimer) sobre a estética Matrix 2077.
+Contém todas as entidades: 513 deputados + 81 senadores + corte (11 STF ou 134
+tribunais superiores: STJ 33, TST 27, TSE 7, STM 15, CNJ 15, CNMP 17, TCU 9),
+pool default de R$ 100.000.000.000,00 com streaming em chunks, lista virtualizada,
+aritmética exata em centavos (BigInt no maior resto) e Merkle root do lote.
+Funciona de duas formas:
 
 - **Servido pelo backend** (`http://localhost:8787/`): conecta na API real e no
   WebSocket `/v2/ws`, com reconexão em backoff 1s→30s (teto 5 tentativas) e ressync
   de ledger.
-- **Arquivo solto / backend ausente**: entra em modo `[DEMO]` com 12 deputados
-  simulados, split local com hashes SHA-256 reais por perna e micro-variações de saldo.
+- **Arquivo solto / backend ausente**: entra em modo demo local com as 728
+  entidades fictícias (nomes determinísticos por seed), split local com hashes
+  SHA-256 reais por perna, breakdown por bloco e micro-variações de saldo.
 
 No modo demo, o TOTP de publicação é `123456`. Em produção use um app autenticador
-com `TOTP_SECRET` do backend.
+com `TOTP_SECRET` do backend. Documentação completa do whitelabel em
+`whitelabel/agu/manual-tecnico.md`.
 
 ## Política de segurança e guardrails
 
