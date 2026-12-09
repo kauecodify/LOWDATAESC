@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="LOWDATAESC SPLIT REPASSE MATRIX 2077 - painel publico e admin presidencial com split auditavel em centavos inteiros e basis points.">
+<title>LOWDATAESC // SPLIT REPASSE · MATRIX 2077</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=JetBrains+Mono:wght@300;400;500;600;700&family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --mx-primary:#00ff41; --mx-bright:#7dff9b; --mx-mid:#00c853; --mx-dim:#007a29;
+  --mx-dark:#031a0a; --mx-panel:#040d07; --mx-elev:#08180e; --mx-bg:#000401;
+  --mx-glow:rgba(0,255,65,.35); --mx-glow-strong:rgba(0,255,65,.65);
+  --mx-text:#c8ffd4; --mx-muted:#569e68; --mx-faint:#295233;
+  --mx-border:#0f3b1c; --mx-border-bright:#1f7a38;
+  --mx-yellow:#fcee0a; --mx-cyan:#00f0ff; --mx-magenta:#ff003c; --mx-amber:#ffb000;
+  --font-mono:'JetBrains Mono','Share Tech Mono',monospace;
+  --font-hud:'Chakra Petch','Rajdhani',sans-serif;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-mono);background:var(--mx-bg);color:var(--mx-text);font-size:13px;line-height:1.55;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(to right,rgba(0,255,65,.03) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,255,65,.03) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;z-index:1}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px);pointer-events:none;z-index:9999;opacity:.45}
+#matrix-canvas{position:fixed;inset:0;width:100%;height:100%;opacity:.14;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:2;max-width:1500px;margin:0 auto;padding:0 1.25rem}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.hud-title{font-family:var(--font-hud);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.hud-label{font-family:var(--font-hud);font-weight:500;letter-spacing:.10em;text-transform:uppercase;font-size:11px;color:var(--mx-muted)}
+.hud-value{font-variant-numeric:tabular-nums}
+.text-bright{color:var(--mx-bright)} .text-primary{color:var(--mx-primary)} .text-muted{color:var(--mx-muted)}
+.c-yellow{color:var(--mx-yellow)} .c-cyan{color:var(--mx-cyan)} .c-magenta{color:var(--mx-magenta)} .c-amber{color:var(--mx-amber)} .c-green{color:var(--mx-primary)}
+:focus-visible{outline:2px solid var(--mx-cyan);outline-offset:2px}
+.topbar{position:sticky;top:0;z-index:900;background:rgba(0,6,2,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--mx-border-bright)}
+.sys-ticker{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem 1.5rem;padding:.4rem 1.25rem;background:var(--mx-dark);border-bottom:1px solid var(--mx-border);font-size:.68rem;color:var(--mx-muted)}
+.sys-ticker strong{color:var(--mx-primary);font-weight:500}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mx-primary);box-shadow:0 0 8px var(--mx-glow-strong);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.nav-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.85rem 1.25rem;flex-wrap:wrap}
+.brand{font-family:var(--font-hud);font-size:1.05rem;font-weight:700;letter-spacing:.12em;color:var(--mx-primary);text-shadow:0 0 18px var(--mx-glow)}
+.tabs{display:flex;gap:.4rem}
+.tab-btn{font-family:var(--font-hud);font-size:.72rem;letter-spacing:.10em;text-transform:uppercase;background:transparent;color:var(--mx-muted);border:1px solid var(--mx-border);padding:.45rem .9rem;cursor:pointer;transition:all .2s var(--ease-out)}
+.tab-btn:hover{color:var(--mx-text);border-color:var(--mx-border-bright)}
+.tab-btn[aria-pressed="true"]{color:var(--mx-primary);border-color:var(--mx-primary);box-shadow:0 0 18px var(--mx-glow);background:var(--mx-elev)}
+main.wrap{padding-top:1.25rem;padding-bottom:2.5rem}
+.grid-repasse{display:grid;grid-template-columns:420px 1fr;gap:1rem}
+.grid-admin{display:grid;grid-template-columns:300px 1fr 340px;gap:1rem}
+@media(max-width:1100px){.grid-repasse,.grid-admin{grid-template-columns:1fr}}
+.panel{position:relative;background:rgba(4,13,7,.92);border:1px solid var(--mx-border);padding:1rem;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.panel.glow-green{border-color:rgba(0,255,65,.45);box-shadow:0 0 24px var(--mx-glow)}
+.panel.glow-yellow{border-color:rgba(252,238,10,.45);box-shadow:0 0 24px rgba(252,238,10,.18)}
+.panel-header{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-bottom:1px solid var(--mx-border);padding-bottom:.5rem;margin-bottom:.75rem}
+.panel-header h2{font-family:var(--font-hud);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mx-text)}
+.panel-header .tag{font-size:.62rem;color:var(--mx-muted)}
+.col{display:flex;flex-direction:column;gap:1rem}
+.table-wrap{overflow-y:auto;max-height:400px}
+table{width:100%;border-collapse:collapse;text-align:left}
+th{font-family:var(--font-hud);font-size:.62rem;letter-spacing:.10em;text-transform:uppercase;color:var(--mx-muted);padding:.35rem .5rem;border-bottom:1px solid var(--mx-border)}
+td{padding:.45rem .5rem;border-bottom:1px solid rgba(15,59,28,.5);font-size:.76rem;vertical-align:top}
+tr.flash td{background:rgba(0,255,65,.10)}
+tr.fail-row td{background:rgba(255,0,60,.10)}
+.led{font-size:.64rem;font-weight:600;letter-spacing:.05em;white-space:nowrap}
+.led .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.led-ok{color:var(--mx-primary)} .led-ok .dot{background:var(--mx-primary);box-shadow:0 0 6px var(--mx-glow-strong)}
+.led-pending{color:var(--mx-amber)} .led-pending .dot{background:var(--mx-amber)}
+.led-fail{color:var(--mx-magenta)} .led-fail .dot{background:var(--mx-magenta);box-shadow:0 0 6px rgba(255,0,60,.6)}
+.balance-hero{text-align:center;padding:.5rem 0}
+.balance-hero .value{font-size:2rem;font-weight:600;color:var(--mx-cyan);text-shadow:0 0 24px rgba(0,240,255,.45);font-variant-numeric:tabular-nums}
+.balance-hero .sub{font-size:.66rem;color:var(--mx-muted);margin-top:.25rem}
+.field label{display:block;margin-bottom:.3rem}
+input[type=text],input[type=number]{font-family:var(--font-mono);font-variant-numeric:tabular-nums;background:var(--mx-bg);border:1px solid var(--mx-border-bright);color:var(--mx-text);padding:.5rem .7rem;font-size:.85rem;width:100%}
+input[type=number]{text-align:right}
+input.mono-big{font-size:1.4rem;color:var(--mx-yellow);border-color:rgba(252,238,10,.5)}
+.chip-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}
+.chip{display:inline-flex;align-items:center;gap:.4rem;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--mx-border);background:var(--mx-elev);padding:.3rem .55rem;color:var(--mx-muted)}
+.swatch{display:inline-block;width:10px;height:10px}
+.sw-cyan{background:var(--mx-cyan)} .sw-yellow{background:var(--mx-yellow)} .sw-green{background:var(--mx-primary)} .sw-amber{background:var(--mx-amber)} .sw-magenta{background:var(--mx-magenta)} .sw-dim{background:var(--mx-faint)}
+input[type=range]{width:100%;accent-color:var(--mx-yellow)}
+.btn-mx{font-family:var(--font-hud);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;background:var(--mx-dark);color:var(--mx-primary);border:1px solid var(--mx-primary);padding:.65rem 1.1rem;cursor:pointer;box-shadow:0 0 18px var(--mx-glow),inset 0 0 12px rgba(0,255,65,.08);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:all .2s var(--ease-out)}
+.btn-mx:hover:not(:disabled){background:rgba(0,255,65,.12)}
+.btn-mx:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.btn-mx.btn-yellow{color:var(--mx-yellow);border-color:var(--mx-yellow);box-shadow:0 0 18px rgba(252,238,10,.2)}
+.btn-mx.btn-ghost{color:var(--mx-bright);border-color:var(--mx-border-bright);box-shadow:none}
+.btn-row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.banner{font-family:var(--font-hud);font-size:.7rem;letter-spacing:.10em;text-transform:uppercase;border:1px solid;padding:.5rem .75rem;margin-top:.6rem}
+.banner-ok{color:var(--mx-primary);border-color:rgba(0,255,65,.5);background:rgba(0,255,65,.06)}
+.banner-fail{color:var(--mx-magenta);border-color:rgba(255,0,60,.6);background:rgba(255,0,60,.08)}
+.banner-warn{color:var(--mx-amber);border-color:rgba(255,176,0,.6);background:rgba(255,176,0,.08)}
+.bar-stack{display:flex;height:24px;width:100%;border:1px solid var(--mx-border);background:var(--mx-bg);overflow:hidden;margin-top:.4rem}
+.bar-seg{transition:flex-basis .8s var(--ease-out)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem;margin-top:.6rem}
+.legend li{list-style:none;font-size:.7rem}
+.hashes{font-size:.66rem;color:var(--mx-cyan)}
+.timeline{max-height:420px;overflow-y:auto}
+.timeline li{list-style:none;border-left:2px solid var(--mx-border);padding-left:.8rem;margin-bottom:.7rem}
+.tl-head{display:flex;justify-content:space-between;gap:.5rem;font-size:.7rem}
+.tl-meta{font-size:.66rem;color:var(--mx-muted)}
+.editor-card{border:1px solid var(--mx-border);background:var(--mx-elev);padding:.75rem;margin-bottom:.7rem}
+.editor-head{display:flex;justify-content:space-between;gap:.5rem;margin-bottom:.4rem}
+.bp-row{display:flex;align-items:center;gap:.6rem}
+.bp-row input[type=number]{width:84px}
+.bp-out{font-size:.72rem;min-width:52px;text-align:right}
+.editor-scroll{max-height:520px;overflow-y:auto;padding-right:.25rem}
+.sim-row{display:flex;gap:.5rem;margin-bottom:.5rem}
+.diff-item{font-size:.72rem;margin-bottom:.25rem}
+.diff-added{color:var(--mx-primary)} .diff-removed{color:var(--mx-magenta)} .diff-changed{color:var(--mx-yellow)}
+.modal-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,4,1,.85);display:flex;align-items:center;justify-content:center}
+.modal{width:360px;background:var(--mx-panel);border:1px solid rgba(252,238,10,.6);box-shadow:0 0 32px rgba(252,238,10,.25);padding:1.5rem;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.modal h3{font-family:var(--font-hud);letter-spacing:.10em;text-transform:uppercase;font-size:.8rem;color:var(--mx-yellow);margin-bottom:.35rem}
+.modal p{font-size:.7rem;color:var(--mx-muted);margin-bottom:.9rem}
+.modal input{text-align:center;font-size:1.5rem;letter-spacing:.5em;color:var(--mx-yellow)}
+.modal .btn-row{justify-content:flex-end}
+.alert-line{font-size:.72rem;margin-top:.5rem}
+[hidden]{display:none !important}
+.glitch{animation:glitch 220ms steps(2) infinite}
+@keyframes glitch{0%,100%{transform:translate(0)}20%{transform:translate(-2px,1px)}40%{transform:translate(2px,-1px)}60%{transform:translate(-1px,-2px)}80%{transform:translate(1px,2px)}}
+.slide-in{animation:slide-in .3s var(--ease-out)}
+@keyframes slide-in{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+footer{border-top:1px solid var(--mx-border);padding:1.25rem;background:var(--mx-dark)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-size:.68rem;color:var(--mx-muted)}
+@media (prefers-reduced-motion:reduce){
+  .glitch,.slide-in,.live-dot{animation:none !important}
+  *{transition-duration:1ms !important}
+  html{scroll-behavior:auto}
+}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<canvas id="matrix-canvas" aria-hidden="true"></canvas>
+
+<header class="topbar">
+  <div class="sys-ticker">
+    <span><span class="live-dot" aria-hidden="true"></span> <strong id="ws-state">[OFFLINE]</strong> <span id="ws-detail">canal publico+admin</span></span>
+    <span>CLOCK <strong id="clock">--:--:--</strong></span>
+    <span>SESSION <strong id="session-id">-</strong></span>
+    <span id="ro-flag" hidden><strong class="c-amber">[READ_ONLY]</strong> repasse em andamento</span>
+    <span id="demo-flag" hidden><strong class="c-amber">[DEMO]</strong> backend ausente - simulacao local</span>
+  </div>
+  <div class="nav-row">
+    <div class="brand" role="heading" aria-level="1">&#9668; LOWDATAESC // SPLIT REPASSE &#9658;</div>
+    <nav class="tabs" aria-label="Paineis">
+      <button type="button" class="tab-btn" id="tab-repasse" aria-pressed="true">&#9656; Repasse</button>
+      <button type="button" class="tab-btn" id="tab-admin" aria-pressed="false">&#9656; Admin / Presidente</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="view-repasse" aria-label="Painel publico de repasse">
+    <div class="grid-repasse">
+      <div class="col">
+        <div class="panel glow-green">
+          <div class="panel-header"><h2>Deputados</h2><span class="tag" id="dep-count">0 monitorados</span></div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Deputados com saldo em centavos e status de auditoria</caption>
+              <thead><tr><th scope="col">Sel</th><th scope="col">Deputado</th><th scope="col" style="text-align:right">Saldo</th><th scope="col" style="text-align:right">Auditoria</th></tr></thead>
+              <tbody id="deputies-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h2>Saldo Consolidado</h2><span class="tag">ARITMETICA EM CENTAVOS INTEIROS</span></div>
+          <div class="balance-hero">
+            <div class="value" id="consolidated" aria-live="polite">R$ 0,00</div>
+            <div class="sub" id="consolidated-cents">0 centavos</div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel glow-yellow">
+          <div class="panel-header"><h2>Motor de Split</h2><span class="tag">MAIOR RESTO · SHA-256 POR PERNA</span></div>
+          <div class="field">
+            <label class="hud-label" for="valor-total">Valor total do repasse (BRL)</label>
+            <input type="text" id="valor-total" class="mono-big" inputmode="decimal" value="1.000.000,00" aria-describedby="valor-cents">
+            <div class="hud-value text-muted" id="valor-cents" style="font-size:.68rem;margin-top:.25rem">= 100000000 centavos</div>
+          </div>
+          <fieldset style="border:0;margin-top:.7rem">
+            <legend class="hud-label">Modo de divisao</legend>
+            <div class="chip-row" role="radiogroup" aria-label="Modo de divisao">
+              <label class="chip"><input type="radio" name="mode" value="equal"> IGUALITARIO</label>
+              <label class="chip"><input type="radio" name="mode" value="percentual" checked> PERCENTUAL</label>
+              <label class="chip"><input type="radio" name="mode" value="custom"> CUSTOM</label>
+            </div>
+          </fieldset>
+          <div style="margin-top:.7rem">
+            <span class="hud-label">Split default por perna</span>
+            <ul class="chip-row">
+              <li class="chip"><span class="swatch sw-cyan"></span>75% liquido</li>
+              <li class="chip"><span class="swatch sw-yellow"></span>17% retencao</li>
+              <li class="chip"><span class="swatch sw-green"></span>7.5% escrow</li>
+              <li class="chip"><span class="swatch sw-amber"></span>0.5% taxa auditoria</li>
+            </ul>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-mx" id="btn-execute">&#9650; Executar Repasse</button>
+            <span class="hud-label" id="sel-count" aria-live="polite">0 selecionado(s)</span>
+          </div>
+          <p class="alert-line c-magenta" id="execute-error" role="alert" hidden></p>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h2>Ledger em Tempo Real</h2><span class="tag" aria-live="polite" id="ledger-count">0 eventos</span></div>
+          <div class="table-wrap" id="ledger-wrap" aria-live="polite">
+            <table>
+              <caption class="sr-only">Eventos do ledger com hash por perna e status</caption>
+              <thead><tr><th scope="col">Quando</th><th scope="col">Deputado</th><th scope="col" style="text-align:right">Liquido</th><th scope="col">Hash</th><th scope="col" style="text-align:right">Status</th></tr></thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h2>Distribuicao Acumulada</h2><span class="tag">BARRA EMPILHADA NEON</span></div>
+          <div class="bar-stack" id="dist-bar" role="img" aria-label="Distribuicao acumulada do ledger por carteira"></div>
+          <ul class="legend" id="dist-legend"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-admin" aria-label="Painel admin presidente" hidden>
+    <p class="alert-line c-magenta" id="admin-alert" role="alert" hidden></p>
+    <p class="alert-line c-green" id="admin-notice" role="status" hidden></p>
+    <div class="grid-admin">
+      <div class="panel">
+        <div class="panel-header"><h2>Deputados na Config</h2><span class="tag" id="cfg-version">-</span></div>
+        <div class="table-wrap"><table><caption class="sr-only">Percentuais por deputado</caption><thead><tr><th scope="col">ID</th><th scope="col" style="text-align:right">Percentual</th></tr></thead><tbody id="cfg-list"></tbody></table></div>
+      </div>
+      <div class="panel glow-yellow">
+        <div class="panel-header"><h2>Editor de Configuracao</h2><span class="tag" id="cfg-status">SEM DRAFT</span></div>
+        <div class="editor-scroll" id="editor-list"></div>
+        <p class="banner banner-ok" id="sum-banner" role="status">SOMA = 100.00%</p>
+        <p class="banner banner-warn" id="sig-banner" hidden>VARIAÇAO ±5 P.P. DETECTADA - SEGUNDA ASSINATURA OBRIGATORIA</p>
+        <div class="btn-row">
+          <button type="button" class="btn-mx btn-ghost" id="btn-draft">Novo Rascunho</button>
+          <button type="button" class="btn-mx btn-ghost" id="btn-save">Salvar Rascunho</button>
+          <button type="button" class="btn-mx btn-ghost" id="btn-submit">Enviar Aprovacao</button>
+          <button type="button" class="btn-mx btn-ghost" id="btn-approve">Aprovar (2a Assinatura)</button>
+          <button type="button" class="btn-mx btn-yellow" id="btn-publish">&#9650; Publicar (2FA)</button>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <div class="panel-header"><h2>Simulador de Impacto</h2><span class="tag">vATUAL vs RASCUNHO</span></div>
+          <div class="sim-row">
+            <div style="flex:1"><label class="hud-label" for="sim-valor">Valor hipotetico (BRL)</label><input type="text" id="sim-valor" inputmode="decimal" value="1.000.000,00"></div>
+            <button type="button" class="btn-mx btn-ghost" id="btn-sim" style="align-self:flex-end">Simular</button>
+          </div>
+          <div class="table-wrap" style="max-height:260px" aria-live="polite">
+            <table><caption class="sr-only">Impacto simulado por deputado</caption>
+              <thead><tr><th scope="col">Deputado</th><th scope="col" style="text-align:right">Valor</th><th scope="col" style="text-align:right">Delta</th></tr></thead>
+              <tbody id="sim-tbody"></tbody>
+            </table>
+          </div>
+          <div id="diff-box" style="margin-top:.6rem"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h2>Trilha de Auditoria</h2><span class="tag">HASH ENCADEADO</span></div>
+          <ul class="timeline" id="timeline" aria-live="polite"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="modal-2fa" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title">Confirmacao 2FA</h3>
+    <p id="modal-desc">Publicar versao em producao. Informe o codigo TOTP de 6 digitos.</p>
+    <input type="text" id="totp-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Codigo TOTP de 6 digitos" aria-describedby="totp-error">
+    <p class="alert-line c-magenta" id="totp-error" role="alert" hidden></p>
+    <div class="btn-row">
+      <button type="button" class="btn-mx btn-ghost" id="btn-totp-cancel">Cancelar</button>
+      <button type="button" class="btn-mx btn-yellow" id="btn-totp-confirm">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div><strong>LOWDATAESC v2.0</strong> · SPLIT REPASSE · MATRIX 2077<br>Centavos inteiros + basis points · nunca float em dinheiro · auditoria SHA-256 encadeada</div>
+    <div class="mono">WALLET ENGINE: <span class="text-bright" id="engine-hash">boot...</span></div>
+  </div>
+</footer>
+
+<script>
+'use strict';
+/* ============ ARITMETICA MONETARIA (centavos inteiros + bp) ============ */
+var TOTAL_BPS = 10000;
+function allocateByBp(totalCents, weights) {
+  if (!Number.isInteger(totalCents) || totalCents < 0) throw new Error('[MONEY_INVALID] totalCents');
+  var totalBp = weights.reduce(function (s, w) { return s + w.bp; }, 0);
+  if (totalBp === 0) return weights.map(function (w) { return { id: w.id, cents: 0 }; });
+  var floored = weights.map(function (w) {
+    var exact = (totalCents * w.bp) / totalBp;
+    var cents = Math.floor(exact);
+    return { id: w.id, cents: cents, frac: exact - cents };
+  });
+  var rem = totalCents - floored.reduce(function (s, r) { return s + r.cents; }, 0);
+  floored.sort(function (a, b) { return b.frac - a.frac || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+  var i = 0;
+  while (rem > 0) { floored[i % floored.length].cents += 1; rem -= 1; i += 1; }
+  return floored.map(function (r) { return { id: r.id, cents: r.cents }; });
+}
+function parseBRL(str) {
+  var clean = String(str).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+  var n = parseFloat(clean);
+  return isNaN(n) ? 0 : Math.round(n * 100);
+}
+function fmtBRL(cents) {
+  var sign = cents < 0 ? '-' : ''; var abs = Math.abs(cents);
+  var intPart = Math.floor(abs / 100); var frac = String(abs % 100).padStart(2, '0');
+  var grouped = String(intPart).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return sign + 'R$ ' + grouped + ',' + frac;
+}
+function fmtBp(bp) { return (bp / 100).toFixed(2) + '%'; }
+function truncHash(h, keep) { keep = keep || 8; return h ? '0x' + h.slice(0, keep) + '\u2026' + h.slice(-4) : '-'; }
+
+/* ============ SHA-256 (Web Crypto) ============ */
+function sha256Hex(input) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(input)).then(function (buf) {
+    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  });
+}
+function canonicalJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  return '{' + Object.keys(value).sort().map(function (k) { return JSON.stringify(k) + ':' + canonicalJson(value[k]); }).join(',') + '}';
+}
+var GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
+
+/* ============ ESTADO ============ */
+var state = {
+  demo: false, readOnly: false, wsState: 'offline',
+  deputados: [], ledger: [], selected: {},
+  published: null, draft: null, dirty: false,
+  audit: [], auditPrev: GENESIS_HASH,
+  names: {}
+};
+var LEG_SPLIT = [
+  { tipo: 'LIQUIDA', bp: 7500, sw: 'sw-cyan' },
+  { tipo: 'RETENCAO', bp: 1700, sw: 'sw-yellow' },
+  { tipo: 'ESCROW', bp: 750, sw: 'sw-green' },
+  { tipo: 'TAXA', bp: 50, sw: 'sw-amber' }
+];
+var ESCROW_MIN_BP = 50, SECOND_SIG_BP = 500;
+var PRESIDENT_ID = 'presidente-001';
+
+/* ============ HELPERS DOM ============ */
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function led(status) {
+  var span = el('span', 'led led-' + status);
+  var dot = el('span', 'dot'); dot.setAttribute('aria-hidden', 'true');
+  span.appendChild(dot);
+  span.appendChild(document.createTextNode(status === 'ok' ? '[OK]' : status === 'pending' ? '[PEND]' : '[FAIL]'));
+  span.appendChild(el('span', 'sr-only', status === 'ok' ? 'auditado' : status === 'pending' ? 'pendente' : 'falha'));
+  return span;
+}
+function setAlert(id, msg) { var e = $(id); e.textContent = msg; e.hidden = false; }
+function clearAlert(id) { var e = $(id); e.hidden = true; e.textContent = ''; }
+function nowIso() { return new Date().toISOString(); }
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+    var r = (crypto.getRandomValues(new Uint8Array(1))[0] & 15) >> (c === 'x' ? 0 : 4);
+    return (c === 'x' ? r : (r & 3) | 8).toString(16);
+  });
+}
+
+/* ============ AUDIT TRAIL ENCADEADA (cliente) ============ */
+function addAudit(action, field, from, to, actor) {
+  var prev = state.auditPrev;
+  var payload = { action: action, actorId: actor || PRESIDENT_ID, field: field || null, fromValue: from === undefined ? null : from, toValue: to === undefined ? null : to, at: nowIso() };
+  return sha256Hex(prev + canonicalJson(payload)).then(function (hash) {
+    state.auditPrev = hash;
+    state.audit.unshift({ id: state.audit.length + 1, configId: state.draft ? state.draft.id : null, action: action, actorId: payload.actorId, field: payload.field, fromValue: payload.fromValue, toValue: payload.toValue, at: payload.at, hash: hash, prevHash: prev });
+    renderTimeline();
+  });
+}
+
+/* ============ BOOT / DADOS ============ */
+function apiFetch(path, opts) {
+  return fetch('/v2' + path, Object.assign({ headers: { 'content-type': 'application/json', 'x-actor-id': PRESIDENT_ID } }, opts || {})).then(function (res) {
+    return res.json().then(function (body) {
+      if (!res.ok) { var err = new Error((body && body.message) || res.statusText); err.status = res.status; err.code = body && body.error; throw err; }
+      return body;
+    });
+  });
+}
+
+function seedDemo() {
+  var NOMES = ['ANA SOUZA', 'BRUNO LIMA', 'CARLA DIAS', 'DIEGO ALVES', 'ELIANA ROCHA', 'FERNANDO PAZ', 'GABRIELA NOVAES', 'HEITOR CRUZ', 'ISABELA MELO', 'JOAO BAPTISTA', 'KARINA ESTEVES', 'LUCAS GUERRA'];
+  var PARTIDOS = ['PSD', 'MDB', 'PT', 'UNIAO', 'PL', 'PP', 'PSB', 'REPUBLICANOS'];
+  var UFS = ['SP', 'RJ', 'MG', 'BA', 'RS', 'PR', 'PE', 'GO'];
+  state.deputados = NOMES.map(function (nome, i) {
+    return { id: '11111111-1111-4111-8111-1111111111' + String(i + 1).padStart(2, '0'), nome: nome, partido: PARTIDOS[i % PARTIDOS.length], uf: UFS[i % UFS.length], saldoCents: 120000000 + Math.round(Math.sin(i) * 40000000) + i * 1000000, auditStatus: 'ok', ultimoRepasse: null };
+  });
+  state.deputados.forEach(function (d) { state.names[d.id] = d.nome; });
+  var bp = Math.floor(TOTAL_BPS / 12), rest = TOTAL_BPS - bp * 12;
+  var deps = state.deputados.map(function (d, i) {
+    return { deputadoId: d.id, percentualBp: bp + (i === 0 ? rest : 0), carteiras: LEG_SPLIT.map(function (l) { return { tipo: l.tipo, carteiraId: null, percentualBp: l.bp, minBp: l.tipo === 'ESCROW' ? ESCROW_MIN_BP : l.tipo === 'RETENCAO' ? 850 : 0 }; }) };
+  });
+  state.published = { id: uuid(), version: 'pub-demo-0001', status: 'PUBLISHED', createdBy: PRESIDENT_ID, approvedBy: null, createdAt: nowIso(), publishedAt: nowIso(), previousHash: GENESIS_HASH, hash: '', signature: 'demo', submittedAt: null, deputados: deps, selfEditedBp: false };
+  return sha256Hex(canonicalJson(deps)).then(function (h) {
+    state.published.hash = h;
+    state.demo = true;
+    $('demo-flag').hidden = false;
+    addAudit('PUBLISH', 'config', null, state.published.version, 'system');
+  });
+}
+
+function loadAll() {
+  return Promise.all([
+    apiFetch('/deputados'),
+    apiFetch('/ledger?limit=50'),
+    apiFetch('/admin/split-config/current').catch(function () { return null; }),
+    apiFetch('/admin/split-audit').catch(function () { return []; })
+  ]).then(function (r) {
+    state.deputados = r[0]; state.ledger = r[1]; state.published = r[2]; state.audit = r[3];
+    state.deputados.forEach(function (d) { state.names[d.id] = d.nome; });
+    state.auditPrev = state.audit.length ? state.audit[0].hash : GENESIS_HASH;
+    if (!state.published) return seedDemo();
+  }).catch(function () {
+    return seedDemo();
+  });
+}
+
+/* ============ RENDER: DEPUTADOS + SALDO ============ */
+var displayedBalance = 0;
+function totalSaldo() { return state.deputados.reduce(function (s, d) { return s + d.saldoCents; }, 0); }
+function renderDeputies() {
+  var tb = $('deputies-tbody'); tb.innerHTML = '';
+  state.deputados.forEach(function (d) {
+    var tr = el('tr'); tr.dataset.dep = d.id;
+    var tdSel = el('td'); var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = !!state.selected[d.id];
+    cb.setAttribute('aria-label', 'Selecionar ' + d.nome);
+    cb.addEventListener('change', function () {
+      if (cb.checked) state.selected[d.id] = true; else delete state.selected[d.id];
+      $('sel-count').textContent = Object.keys(state.selected).length + ' selecionado(s)';
+    });
+    tdSel.appendChild(cb); tr.appendChild(tdSel);
+    var tdNome = el('td'); tdNome.appendChild(el('span', 'text-primary', d.nome));
+    tdNome.appendChild(document.createElement('br'));
+    tdNome.appendChild(el('span', 'hud-label', d.partido + ' · ' + d.uf)); tr.appendChild(tdNome);
+    var tdSaldo = el('td', 'mono c-yellow'); tdSaldo.style.textAlign = 'right'; tdSaldo.textContent = fmtBRL(d.saldoCents); tr.appendChild(tdSaldo);
+    var tdLed = el('td'); tdLed.style.textAlign = 'right'; tdLed.appendChild(led(d.auditStatus)); tr.appendChild(tdLed);
+    tb.appendChild(tr);
+  });
+  $('dep-count').textContent = state.deputados.length + ' monitorados';
+  var total = totalSaldo();
+  $('consolidated-cents').textContent = total.toLocaleString('pt-BR') + ' centavos';
+  animateBalance(total);
+}
+function animateBalance(target) {
+  var start = displayedBalance, diff = target - start, t0 = performance.now();
+  if (diff === 0) { displayedBalance = target; $('consolidated').textContent = fmtBRL(target); return; }
+  function tick(t) {
+    var p = Math.min(1, (t - t0) / 600);
+    var eased = 1 - Math.pow(1 - p, 3);
+    displayedBalance = Math.round(start + diff * eased);
+    $('consolidated').textContent = fmtBRL(displayedBalance);
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+function flashDeputy(id) {
+  var tr = document.querySelector('tr[data-dep="' + id + '"]');
+  if (!tr) return;
+  tr.classList.add('flash');
+  setTimeout(function () { tr.classList.remove('flash'); }, 900);
+}
+
+/* ============ RENDER: LEDGER + DISTRIBUICAO ============ */
+function renderLedger() {
+  var tb = $('ledger-tbody'); tb.innerHTML = '';
+  state.ledger.slice(0, 50).forEach(function (l, idx) {
+    var tr = el('tr' + (l.status === 'fail' ? ' fail-row' : '') + (idx === 0 ? ' slide-in' : ''));
+    tr.appendChild(el('td', 'mono text-muted', new Date(l.createdAt).toLocaleTimeString('pt-BR')));
+    tr.appendChild(el('td', 'text-primary', l.deputadoNome || state.names[l.deputadoId] || l.deputadoId.slice(0, 8)));
+    var tdV = el('td', 'mono c-yellow'); tdV.style.textAlign = 'right'; tdV.textContent = fmtBRL(l.liquidoCents); tr.appendChild(tdV);
+    tr.appendChild(el('td', 'mono hashes', truncHash(l.hash)));
+    var tdS = el('td'); tdS.style.textAlign = 'right'; tdS.appendChild(led(l.status)); tr.appendChild(tdS);
+    tb.appendChild(tr);
+  });
+  $('ledger-count').textContent = state.ledger.length + ' eventos';
+  renderDistribution();
+}
+function renderDistribution() {
+  var acc = { LIQUIDA: 0, RETENCAO: 0, ESCROW: 0, TAXA: 0 };
+  state.ledger.forEach(function (l) { acc.LIQUIDA += l.liquidoCents; acc.RETENCAO += l.retencaoCents; acc.ESCROW += l.escrowCents; acc.TAXA += l.taxCents; });
+  var grand = acc.LIQUIDA + acc.RETENCAO + acc.ESCROW + acc.TAXA;
+  var bar = $('dist-bar'); bar.innerHTML = '';
+  var legend = $('dist-legend'); legend.innerHTML = '';
+  LEG_SPLIT.forEach(function (leg) {
+    var v = acc[leg.tipo]; var pct = grand > 0 ? (v / grand) * 100 : 0;
+    var seg = el('div', 'bar-seg ' + leg.sw);
+    seg.style.flexBasis = pct + '%';
+    seg.title = leg.tipo + ' ' + fmtBRL(v);
+    bar.appendChild(seg);
+    var li = el('li');
+    li.appendChild(el('span', 'swatch ' + leg.sw)); li.appendChild(document.createTextNode(' '));
+    li.appendChild(el('span', 'hud-label', leg.tipo));
+    li.appendChild(document.createElement('br'));
+    li.appendChild(el('span', 'mono', fmtBRL(v)));
+    legend.appendChild(li);
+  });
+  bar.setAttribute('aria-label', 'Distribuicao acumulada: ' + LEG_SPLIT.map(function (l) { return l.tipo + ' ' + fmtBRL(acc[l.tipo]); }).join(', '));
+}
+
+/* ============ EXECUTAR REPASSE ============ */
+function splitLegs(cents) {
+  return allocateByBp(cents, LEG_SPLIT.map(function (l) { return { id: l.tipo, bp: l.bp }; }))
+    .reduce(function (m, a) { m[a.id] = a.cents; return m; }, {});
+}
+function executeSplit() {
+  clearAlert('execute-error');
+  var cents = parseBRL($('valor-total').value);
+  var ids = Object.keys(state.selected);
+  if (cents <= 0) { setAlert('execute-error', '[FAIL] informe um valor maior que zero'); return; }
+  if (ids.length === 0) { setAlert('execute-error', '[FAIL] selecione pelo menos um deputado'); return; }
+  var btn = $('btn-execute');
+  btn.disabled = true; btn.classList.add('glitch'); btn.textContent = 'EXECUTANDO...';
+  if (state.demo) { demoExecute(cents, ids, btn); return; }
+  var mode = document.querySelector('input[name="mode"]:checked').value;
+  var payload = { valorTotalCents: cents, deputadosIds: ids, splitMode: mode };
+  apiFetch('/split/execute', { method: 'POST', body: JSON.stringify(payload) })
+    .then(function (res) {
+      state.readOnly = false;
+      return Promise.all([apiFetch('/deputados'), apiFetch('/ledger?limit=50')]).then(function (r) {
+        state.deputados = r[0]; state.ledger = r[1];
+        state.deputados.forEach(function (d) { state.names[d.id] = d.nome; });
+        res.allocations.forEach(function (a) { flashDeputy(a.deputadoId); });
+        renderDeputies(); renderLedger();
+      });
+    })
+    .catch(function (err) {
+      if (err.status === 409) {
+        setAlert('execute-error', '[LOCK] READ_ONLY: repasse em andamento, aguarde');
+        state.readOnly = true; $('ro-flag').hidden = false;
+        setTimeout(function () { state.readOnly = false; $('ro-flag').hidden = true; renderAdmin(); }, 8000);
+      } else setAlert('execute-error', '[FAIL] ' + (err.message || 'falha na execucao'));
+    })
+    .finally(function () { btn.disabled = false; btn.classList.remove('glitch'); btn.innerHTML = '&#9650; Executar Repasse'; });
+}
+function demoExecute(cents, ids, btn) {
+  var weights = ids.map(function (id) {
+    var pub = state.published.deputados.find(function (d) { return d.deputadoId === id; });
+    return { id: id, bp: pub ? pub.percentualBp : 0 };
+  });
+  var txId = uuid();
+  var baseHash = state.ledger.length ? state.ledger[0].hash : GENESIS_HASH;
+  var allocations = [];
+  allocateByBp(cents, weights).forEach(function (g, i) {
+    var legs = splitLegs(g.cents);
+    var prev = i === 0 ? baseHash : (allocations[i - 1] && allocations[i - 1].hash) || GENESIS_HASH;
+    var legPayload = { txId: txId, deputadoId: g.id, brutoCents: g.cents, liquidoCents: legs.LIQUIDA, retencaoCents: legs.RETENCAO, escrowCents: legs.ESCROW, taxCents: legs.TAXA };
+    allocations.push(Object.assign({ deputadoId: g.id }, legPayload, { hash: '' }));
+    sha256Hex(prev + canonicalJson(legPayload)).then(function (h) {
+      allocations[i].hash = h;
+      state.ledger.unshift(Object.assign({ id: -Date.now() - i, txId: txId, deputadoId: g.id, deputadoNome: state.names[g.id], hash: h, status: 'pending', createdAt: nowIso() }, legPayload));
+      renderLedger();
+    });
+  });
+  setTimeout(function () {
+    allocations.forEach(function (a) {
+      var dep = state.deputados.find(function (d) { return d.id === a.deputadoId; });
+      if (dep && a.hash) { dep.saldoCents += a.liquidoCents; dep.auditStatus = 'ok'; dep.ultimoRepasse = { valorCents: a.liquidoCents, at: nowIso() }; }
+    });
+    state.ledger.forEach(function (l) { if (l.txId === txId) l.status = 'ok'; });
+    renderDeputies(); renderLedger();
+    addAudit('EDIT', 'split.tx', null, txId, 'system');
+    btn.disabled = false; btn.classList.remove('glitch'); btn.innerHTML = '&#9650; Executar Repasse';
+  }, 1400);
+}
+
+/* ============ ADMIN: EDITOR ============ */
+function renderAdmin() {
+  var cfg = state.draft || state.published;
+  $('cfg-version').textContent = cfg ? cfg.version : '-';
+  $('cfg-status').textContent = state.draft ? 'DRAFT ' + state.draft.status : 'SEM DRAFT';
+  var list = $('cfg-list'); list.innerHTML = '';
+  var editor = $('editor-list'); editor.innerHTML = '';
+  if (!cfg) { editor.appendChild(el('p', 'hud-label', 'crie um rascunho a partir da config publicada')); return; }
+  var totalBp = 0;
+  cfg.deputados.forEach(function (dep) {
+    totalBp += dep.percentualBp;
+    var li = el('tr');
+    li.appendChild(el('td', 'text-primary', dep.deputadoId.slice(0, 8)));
+    var td = el('td', 'mono c-yellow'); td.style.textAlign = 'right'; td.textContent = fmtBp(dep.percentualBp); li.appendChild(td);
+    list.appendChild(li);
+    editor.appendChild(buildEditor(dep));
+  });
+  var banner = $('sum-banner');
+  if (totalBp === TOTAL_BPS) { banner.className = 'banner banner-ok'; banner.textContent = 'SOMA = 100.00%'; banner.setAttribute('role', 'status'); }
+  else { banner.className = 'banner banner-fail'; banner.textContent = 'SOMA = ' + fmtBp(totalBp) + ' (EXIGE 100.00%)'; banner.setAttribute('role', 'alert'); }
+  $('sig-banner').hidden = !needsSecondSig();
+  $('btn-publish').disabled = !state.draft || state.draft.status !== 'PENDING_APPROVAL' || totalBp !== TOTAL_BPS || state.readOnly;
+  $('btn-save').disabled = !state.draft || state.draft.status !== 'DRAFT' || totalBp !== TOTAL_BPS || state.readOnly || !state.dirty;
+  $('btn-submit').disabled = !state.draft || state.draft.status !== 'DRAFT' || totalBp !== TOTAL_BPS || state.readOnly;
+  $('btn-approve').disabled = !state.draft || state.draft.status !== 'PENDING_APPROVAL';
+  $('btn-draft').disabled = state.readOnly;
+}
+function needsSecondSig() {
+  if (!state.draft || !state.published) return false;
+  return state.draft.deputados.some(function (d) {
+    var pub = state.published.deputados.find(function (p) { return p.deputadoId === d.deputadoId; });
+    if (!pub) return false;
+    if (Math.abs(d.percentualBp - pub.percentualBp) > SECOND_SIG_BP) return true;
+    return d.deputadoId === PRESIDENT_ID && state.draft.selfEditedBp && d.percentualBp !== pub.percentualBp;
+  });
+}
+function buildEditor(dep) {
+  var card = el('div', 'editor-card');
+  var head = el('div', 'editor-head');
+  head.appendChild(el('span', 'text-primary', dep.deputadoId.slice(0, 8)));
+  var wsum = dep.carteiras.reduce(function (s, c) { return s + c.percentualBp; }, 0);
+  var wtag = el('span', 'mono ' + (wsum === dep.percentualBp ? 'text-muted' : 'c-magenta'), 'carteiras: ' + fmtBp(wsum));
+  head.appendChild(wtag);
+  card.appendChild(head);
+
+  var row = el('div', 'bp-row');
+  var range = document.createElement('input');
+  range.type = 'range'; range.min = '0'; range.max = String(TOTAL_BPS); range.value = String(dep.percentualBp);
+  var isSelf = !!(state.draft && state.draft.selfEditedBp && dep.deputadoId === PRESIDENT_ID);
+  var locked = state.readOnly || isSelf;
+  range.disabled = locked;
+  range.setAttribute('aria-label', 'Slider de percentual do deputado ' + dep.deputadoId.slice(0, 8));
+  var num = document.createElement('input');
+  num.type = 'number'; num.min = '0'; num.max = String(TOTAL_BPS); num.value = String(dep.percentualBp);
+  num.disabled = locked;
+  num.setAttribute('aria-label', 'Percentual em basis points do deputado ' + dep.deputadoId.slice(0, 8));
+  var out = el('span', 'bp-out mono c-yellow', fmtBp(dep.percentualBp));
+  function commit(v) {
+    v = Math.max(0, Math.min(TOTAL_BPS, v | 0));
+    dep.percentualBp = v; range.value = String(v); num.value = String(v);
+    out.textContent = fmtBp(v); state.dirty = true;
+    var wsum2 = dep.carteiras.reduce(function (s, c) { return s + c.percentualBp; }, 0);
+    wtag.className = 'mono ' + (wsum2 === v ? 'text-muted' : 'c-magenta');
+    wtag.textContent = 'carteiras: ' + fmtBp(wsum2);
+    if (state.draft && dep.deputadoId === PRESIDENT_ID) state.draft.selfEditedBp = true;
+    renderAdmin();
+    addAudit('EDIT', 'deputado.' + dep.deputadoId.slice(0, 8) + '.percentualBp', null, String(v));
+  }
+  range.addEventListener('input', function () { commit(Number(range.value)); });
+  num.addEventListener('change', function () { commit(Number(num.value)); });
+  row.appendChild(range); row.appendChild(num); row.appendChild(out);
+  card.appendChild(row);
+  if (isSelf) card.appendChild(el('p', 'hud-label c-amber alert-line', '[LOCK] EDICAO DO PROPRIO PERCENTUAL EXIGE 2a ASSINATURA'));
+
+  var chips = el('div', 'chip-row');
+  dep.carteiras.forEach(function (c) {
+    var sw = (LEG_SPLIT.find(function (l) { return l.tipo === c.tipo; }) || {}).sw || 'sw-dim';
+    var label = el('label', 'chip');
+    label.appendChild(el('span', 'swatch ' + sw));
+    label.appendChild(document.createTextNode(' ' + c.tipo + ' '));
+    var inp = document.createElement('input');
+    inp.type = 'number'; inp.min = String(c.minBp || 0); inp.max = String(TOTAL_BPS);
+    inp.value = String(c.percentualBp); inp.style.width = '72px';
+    inp.setAttribute('aria-label', 'Carteira ' + c.tipo + ' do deputado ' + dep.deputadoId.slice(0, 8) + ' em basis points' + (c.minBp ? ', minimo ' + c.minBp : ''));
+    var isEscrow = c.tipo === 'ESCROW';
+    var isRetencao = c.tipo === 'RETENCAO';
+    var atMin = c.minBp > 0 && c.percentualBp <= c.minBp;
+    if (locked || isEscrow || (isRetencao && atMin)) inp.disabled = true;
+    inp.addEventListener('change', function () {
+      var v = Math.max(0, Math.min(TOTAL_BPS, Number(inp.value) | 0));
+      if (isEscrow && v < ESCROW_MIN_BP) {
+        setAlert('admin-alert', '[FAIL] ESCROW nao pode ficar abaixo de 0.5% (guardrail) - tentativa auditada como DENY');
+        addAudit('DENY', 'carteira.' + c.tipo, String(c.percentualBp), String(v));
+        inp.value = String(c.percentualBp); renderAdmin(); return;
+      }
+      if (isRetencao && v < c.minBp) {
+        setAlert('admin-alert', '[FAIL] RETENCAO abaixo do minimo legal (' + fmtBp(c.minBp) + ') - tentativa auditada como DENY');
+        addAudit('DENY', 'carteira.' + c.tipo, String(c.percentualBp), String(v));
+        inp.value = String(c.percentualBp); renderAdmin(); return;
+      }
+      clearAlert('admin-alert');
+      addAudit('EDIT', 'carteira.' + c.tipo, String(c.percentualBp), String(v));
+      c.percentualBp = v; state.dirty = true;
+      renderAdmin();
+    });
+    label.appendChild(inp);
+    label.appendChild(el('span', 'mono text-muted', fmtBp(c.percentualBp)));
+    chips.appendChild(label);
+  });
+  card.appendChild(chips);
+  return card;
+}
+
+/* ============ ADMIN: FLUXO DRAFT ============ */
+function newDraft() {
+  clearAlert('admin-alert'); clearAlert('admin-notice');
+  if (!state.published) { setAlert('admin-alert', '[FAIL] nenhuma config publicada para derivar rascunho'); return; }
+  if (!state.demo) {
+    apiFetch('/admin/split-config/draft', { method: 'POST', body: '{}' }).then(function (cfg) {
+      state.draft = cfg; state.dirty = false;
+      setAdminNotice('rascunho ' + cfg.version + ' criado');
+      addAudit('CREATE_DRAFT', 'version', null, cfg.version); renderAdmin();
+    }).catch(function (err) { setAlert('admin-alert', '[FAIL] ' + err.message); });
+    return;
+  }
+  state.draft = JSON.parse(JSON.stringify(state.published));
+  state.draft.status = 'DRAFT'; state.draft.version = 'draft-' + Date.now().toString(36); state.draft.selfEditedBp = false;
+  state.dirty = false;
+  addAudit('CREATE_DRAFT', 'version', null, state.draft.version);
+  setAdminNotice('rascunho ' + state.draft.version + ' criado (demo local)');
+  renderAdmin();
+}
+function saveDraft() {
+  if (!state.draft || !state.dirty) return;
+  clearAlert('admin-alert');
+  if (!state.demo) {
+    var d = state.draft;
+    var chain = Promise.resolve();
+    d.deputados.forEach(function (dep) {
+      chain = chain.then(function () {
+        return apiFetch('/admin/split-config/draft/' + d.id, { method: 'PATCH', body: JSON.stringify({ deputadoId: dep.deputadoId, percentualBp: dep.percentualBp }) }).then(function (cfg) { state.draft = cfg; });
+      });
+    });
+    chain.then(function () {
+      state.dirty = false; setAdminNotice('rascunho salvo no servidor'); renderAdmin();
+    }).catch(function (err) { setAlert('admin-alert', '[FAIL] ' + err.message); renderAdmin(); });
+    return;
+  }
+  state.dirty = false; addAudit('EDIT', 'draft.save', null, state.draft.version);
+  setAdminNotice('rascunho salvo (demo local)'); renderAdmin();
+}
+function submitDraft() {
+  if (!state.draft) return;
+  clearAlert('admin-alert');
+  if (!state.demo) {
+    apiFetch('/admin/split-config/' + state.draft.id + '/submit', { method: 'POST', body: '{}' }).then(function (cfg) {
+      state.draft = cfg; setAdminNotice('enviado para aprovacao (timeout 24h = auto-rejeicao)');
+      addAudit('SUBMIT', 'status', 'DRAFT', 'PENDING_APPROVAL'); renderAdmin();
+    }).catch(function (err) { setAlert('admin-alert', '[FAIL] ' + err.message); });
+    return;
+  }
+  state.draft.status = 'PENDING_APPROVAL'; state.draft.submittedAt = nowIso();
+  addAudit('SUBMIT', 'status', 'DRAFT', 'PENDING_APPROVAL');
+  setAdminNotice('enviado para aprovacao (demo local)'); renderAdmin();
+}
+function approveDraft() {
+  if (!state.draft) return;
+  clearAlert('admin-alert');
+  if (!state.demo) {
+    apiFetch('/admin/split-config/' + state.draft.id + '/approve', { method: 'POST', body: JSON.stringify({ approverId: 'comite-001', signature: 'comite' }) }).then(function (cfg) {
+      state.draft = cfg; setAdminNotice('segunda assinatura registrada pelo comite');
+      addAudit('APPROVE', 'status', 'PENDING_APPROVAL', 'PENDING_APPROVAL+SIG'); renderAdmin();
+    }).catch(function (err) { setAlert('admin-alert', '[FAIL] ' + err.message); });
+    return;
+  }
+  state.draft.approvedDemo = true;
+  addAudit('APPROVE', 'status', 'PENDING_APPROVAL', 'APPROVED');
+  setAdminNotice('segunda assinatura registrada (demo local)'); renderAdmin();
+}
+function publishDraft(totp) {
+  if (!state.draft) return Promise.reject(new Error('sem rascunho'));
+  if (state.demo) {
+    return new Promise(function (resolve, reject) {
+      if (state.draft.status !== 'PENDING_APPROVAL') { reject(new Error('rascunho precisa estar PENDING_APPROVAL')); return; }
+      if (needsSecondSig() && !state.draft.approvedDemo) { reject(new Error('variacao ±5 p.p. exige segunda assinatura (clique em APROVAR)')); return; }
+      if (totp !== '123456') { reject(new Error('TOTP invalido (demo: 123456)')); return; }
+      state.draft.status = 'PUBLISHED'; state.draft.publishedAt = nowIso();
+      state.published = state.draft; state.draft = null; state.dirty = false;
+      addAudit('PUBLISH', 'status', 'PENDING_APPROVAL', 'PUBLISHED').then(function () {
+        setAdminNotice('versao publicada em producao (demo local)'); renderAdmin();
+        resolve();
+      });
+    });
+  }
+  return apiFetch('/admin/split-config/' + state.draft.id + '/publish', { method: 'POST', body: JSON.stringify({ totp: totp }) }).then(function (cfg) {
+    state.draft = null; state.dirty = false;
+    return apiFetch('/admin/split-config/current').then(function (cur) { state.published = cur; }).catch(function () {});
+  }).then(function () {
+    addAudit('PUBLISH', 'status', 'PENDING_APPROVAL', 'PUBLISHED');
+    setAdminNotice('versao publicada em producao'); renderAdmin();
+  });
+}
+function setAdminNotice(msg) { setAlert('admin-notice', '[OK] ' + msg); }
+
+/* ============ ADMIN: SIMULADOR + DIFF ============ */
+function renderImpact() {
+  var tb = $('sim-tbody'); tb.innerHTML = '';
+  var cfg = state.draft || state.published;
+  if (!cfg) return;
+  var cents = parseBRL($('sim-valor').value);
+  var weights = cfg.deputados.map(function (d) { return { id: d.deputadoId, bp: d.percentualBp }; });
+  allocateByBp(cents, weights).forEach(function (g) {
+    var prev = state.published ? state.published.deputados.find(function (p) { return p.deputadoId === g.id; }) : null;
+    var prevValor = prev ? Math.floor((cents * prev.percentualBp) / TOTAL_BPS) : g.cents;
+    var delta = g.cents - prevValor;
+    var tr = el('tr');
+    tr.appendChild(el('td', 'text-primary', (state.names[g.id] || g.id).slice(0, 12)));
+    var tdV = el('td', 'mono c-yellow'); tdV.style.textAlign = 'right'; tdV.textContent = fmtBRL(g.cents); tr.appendChild(tdV);
+    var tdD = el('td', 'mono ' + (delta > 0 ? 'c-green' : delta < 0 ? 'c-magenta' : 'text-muted'));
+    tdD.style.textAlign = 'right'; tdD.textContent = (delta > 0 ? '+' : '') + fmtBRL(delta);
+    tr.appendChild(tdD);
+    tb.appendChild(tr);
+  });
+  renderDiff();
+}
+function renderDiff() {
+  var box = $('diff-box'); box.innerHTML = '';
+  if (!state.draft || !state.published) { box.appendChild(el('p', 'hud-label', 'sem rascunho para comparar')); return; }
+  box.appendChild(el('div', 'hud-label', 'DIFF ' + state.published.version + ' -> ' + state.draft.version));
+  var any = false;
+  var ids = state.published.deputados.map(function (d) { return d.deputadoId; });
+  state.draft.deputados.forEach(function (d) { if (ids.indexOf(d.deputadoId) < 0) ids.push(d.deputadoId); });
+  ids.forEach(function (id) {
+    var pub = state.published.deputados.find(function (p) { return p.deputadoId === id; });
+    var drw = state.draft.deputados.find(function (p) { return p.deputadoId === id; });
+    var label = (state.names[id] || id).slice(0, 10);
+    if (!pub && drw) { any = true; box.appendChild(el('div', 'diff-item diff-added', '+ ' + label + ': ' + fmtBp(drw.percentualBp) + ' (adicionado)')); }
+    else if (pub && !drw) { any = true; box.appendChild(el('div', 'diff-item diff-removed', '- ' + label + ': ' + fmtBp(pub.percentualBp) + ' (removido)')); }
+    else if (pub && drw && pub.percentualBp !== drw.percentualBp) {
+      any = true;
+      var delta = drw.percentualBp - pub.percentualBp;
+      box.appendChild(el('div', 'diff-item diff-changed', '\u0394 ' + label + ': ' + fmtBp(pub.percentualBp) + ' -> ' + fmtBp(drw.percentualBp) + ' (' + (delta > 0 ? '+' : '') + (delta / 100).toFixed(2) + ' p.p.)'));
+    }
+  });
+  if (!any) box.appendChild(el('div', 'diff-item diff-added', '[OK] nenhuma alteracao vs versao publicada'));
+}
+
+/* ============ TIMELINE ============ */
+var ACTION_CLASS = { CREATE_DRAFT: 'c-cyan', EDIT: 'c-yellow', SUBMIT: 'c-cyan', APPROVE: 'c-green', PUBLISH: 'c-green', REJECT: 'c-amber', DENY: 'c-magenta' };
+function renderTimeline() {
+  var ol = $('timeline'); ol.innerHTML = '';
+  state.audit.slice(0, 40).forEach(function (e) {
+    var li = el('li');
+    var head = el('div', 'tl-head');
+    head.appendChild(el('span', 'hud-label ' + (ACTION_CLASS[e.action] || 'text-primary'), e.action + (e.action === 'DENY' ? ' (BLOQUEADO)' : '')));
+    head.appendChild(el('span', 'mono text-muted', new Date(e.at).toLocaleTimeString('pt-BR')));
+    li.appendChild(head);
+    var meta = e.actorId + (e.field ? ' / ' + e.field : '');
+    if (e.fromValue !== null || e.toValue !== null) meta += ': ' + (e.fromValue || '-') + ' -> ' + (e.toValue || '-');
+    li.appendChild(el('div', 'tl-meta', meta));
+    li.appendChild(el('div', 'mono hashes', truncHash(e.hash, 6)));
+    ol.appendChild(li);
+  });
+  if (!state.audit.length) ol.appendChild(el('li', 'hud-label', 'sem eventos de auditoria'));
+}
+
+/* ============ MODAL 2FA ============ */
+var totpBusy = false;
+function open2FA() {
+  if (!state.draft) { setAlert('admin-alert', '[FAIL] crie, salve e envie um rascunho para aprovacao antes de publicar'); return; }
+  $('modal-desc').textContent = 'Publicar versao ' + state.draft.version + ' em producao. Informe o codigo TOTP de 6 digitos.';
+  $('totp-input').value = ''; $('totp-error').hidden = true;
+  $('modal-2fa').hidden = false;
+  $('totp-input').focus();
+}
+function close2FA() { $('modal-2fa').hidden = true; }
+function confirm2FA() {
+  if (totpBusy) return;
+  var code = $('totp-input').value;
+  if (!/^\d{6}$/.test(code)) { $('totp-error').textContent = 'Codigo deve ter exatamente 6 digitos'; $('totp-error').hidden = false; return; }
+  totpBusy = true;
+  publishDraft(code)
+    .then(function () { close2FA(); })
+    .catch(function (err) { $('totp-error').textContent = '[FAIL] ' + err.message; $('totp-error').hidden = false; })
+    .finally(function () { totpBusy = false; });
+}
+
+/* ============ WEBSOCKET (backoff 1s->30s, teto 5 tentativas, resync) ============ */
+function wsProtocol() { return window.location.protocol === 'https:' ? 'wss:' : 'ws:'; }
+function connectWS() {
+  if (state.demo || typeof WebSocket === 'undefined') return;
+  var attempts = 0, everConnected = false, timer = null, ws = null;
+  function setWs(s, detail) {
+    state.wsState = s;
+    $('ws-state').textContent = s === 'online' ? '[ONLINE]' : s === 'reconnecting' ? '[RECON]' : '[OFFLINE]';
+    if (detail) $('ws-detail').textContent = detail;
+  }
+  function connect() {
+    try { ws = new WebSocket(wsProtocol() + '//' + window.location.host + '/v2/ws'); } catch (e) { setWs('offline', 'indisponivel'); return; }
+    ws.onopen = function () {
+      if (everConnected) resyncLedger();
+      everConnected = true; attempts = 0; setWs('online', 'canal publico+admin');
+      ws.send(JSON.stringify({ type: 'subscribe', channels: ['public', 'admin'] }));
+    };
+    ws.onmessage = function (ev) {
+      var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      handleWsEvent(msg);
+    };
+    ws.onclose = function () {
+      if (attempts >= 5) { setWs('offline', 'teto de 5 tentativas atingido - modo leitura'); return; }
+      setWs('reconnecting', 'tentativa ' + (attempts + 1) + '/5');
+      var delay = Math.min(30000, 1000 * Math.pow(2, attempts));
+      attempts += 1;
+      timer = setTimeout(connect, delay);
+    };
+    ws.onerror = function () { if (ws) ws.close(); };
+  }
+  connect();
+}
+function resyncLedger() {
+  apiFetch('/ledger?limit=50').then(function (rows) { state.ledger = rows; renderLedger(); }).catch(function () {});
+}
+function handleWsEvent(msg) {
+  if (!msg || !msg.type) return;
+  if (msg.type === 'split_executed') {
+    (msg.payload.allocations || []).forEach(function (a) {
+      state.ledger.unshift({ id: -Date.now() - Math.floor(Math.random() * 1000000), txId: msg.payload.txId, deputadoId: a.deputadoId, deputadoNome: state.names[a.deputadoId] || a.deputadoId.slice(0, 8), brutoCents: a.brutoCents, liquidoCents: a.liquidoCents, retencaoCents: a.retencaoCents, escrowCents: a.escrowCents, taxCents: a.taxCents, hash: a.hash, status: 'pending', createdAt: nowIso() });
+      flashDeputy(a.deputadoId);
+    });
+    setTimeout(function () { state.ledger.forEach(function (l) { if (l.txId === msg.payload.txId && l.status === 'pending') l.status = 'ok'; }); renderLedger(); }, 1200);
+    renderLedger();
+  } else if (msg.type === 'balance_updated') {
+    var dep = state.deputados.find(function (d) { return d.id === msg.payload.deputadoId; });
+    if (dep) { dep.saldoCents = msg.payload.saldoCents; renderDeputies(); flashDeputy(dep.id); }
+  } else if (msg.type === 'audit_failed') {
+    var dep2 = state.deputados.find(function (d) { return d.id === msg.payload.deputadoId; });
+    if (dep2) dep2.auditStatus = 'fail';
+    state.ledger.forEach(function (l) { if (l.txId === msg.payload.txId) l.status = 'fail'; });
+    renderDeputies(); renderLedger();
+    setAlert('execute-error', '[FAIL] divergencia de hash detectada: ' + msg.payload.txId);
+    addAudit('DENY', 'audit.chain', String(msg.payload.expectedHash).slice(0, 10), String(msg.payload.actualHash).slice(0, 10), 'system');
+  } else if (msg.type === 'read_only_entered') {
+    state.readOnly = true; $('ro-flag').hidden = false; renderAdmin();
+  } else if (msg.type === 'read_only_exited') {
+    state.readOnly = false; $('ro-flag').hidden = true; renderAdmin();
+  } else if (msg.type === 'split_config_updated') {
+    apiFetch('/admin/split-config/current').then(function (cur) { state.published = cur; if (!state.draft) renderAdmin(); }).catch(function () {});
+  } else if (msg.type === 'connection_state') {
+    state.wsState = msg.payload.state;
+    $('ws-state').textContent = msg.payload.state === 'online' ? '[ONLINE]' : msg.payload.state === 'reconnecting' ? '[RECON]' : '[OFFLINE]';
+  }
+}
+
+/* ============ TABS / BOOT ============ */
+function showTab(tab) {
+  var rep = tab === 'repasse';
+  $('view-repasse').hidden = !rep;
+  $('view-admin').hidden = rep;
+  $('tab-repasse').setAttribute('aria-pressed', String(rep));
+  $('tab-admin').setAttribute('aria-pressed', String(!rep));
+  if (window.location.hash !== (rep ? '#repasse' : '#admin')) history.replaceState(null, '', rep ? '#repasse' : '#admin');
+  if (!rep) { renderAdmin(); renderImpact(); }
+}
+function bootClock() {
+  function tick() { $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour12: false }); }
+  tick(); setInterval(tick, 1000);
+}
+function boot() {
+  var sid = 'SES-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  $('session-id').textContent = sid;
+  bootClock();
+  loadAll().then(function () {
+    displayedBalance = totalSaldo();
+    renderDeputies(); renderLedger(); renderAdmin(); renderImpact(); renderTimeline();
+    addAudit('EDIT', 'system.boot', null, 'Sistema inicializado', 'system');
+    sha256Hex(canonicalJson({ boot: sid, at: nowIso() })).then(function (h) { $('engine-hash').textContent = truncHash(h, 6); });
+    connectWS();
+    if (state.demo) {
+      setInterval(function () {
+        var d = state.deputados[Math.floor(Math.random() * state.deputados.length)];
+        var delta = Math.round((Math.random() - 0.45) * 500000);
+        d.saldoCents = Math.max(0, d.saldoCents + delta);
+        renderDeputies(); flashDeputy(d.id);
+      }, 4500);
+      setInterval(function () {
+        var d = state.deputados[Math.floor(Math.random() * state.deputados.length)];
+        var txId = uuid();
+        var legs = splitLegs(350000);
+        sha256Hex(GENESIS_HASH + canonicalJson({ demo: txId, dep: d.id })).then(function (h) {
+          state.ledger.unshift({ id: -Date.now(), txId: txId, deputadoId: d.id, deputadoNome: d.nome, brutoCents: 350000, liquidoCents: legs.LIQUIDA, retencaoCents: legs.RETENCAO, escrowCents: legs.ESCROW, taxCents: legs.TAXA, hash: h, status: 'ok', createdAt: nowIso() });
+          renderLedger();
+        });
+      }, 12000);
+    }
+  });
+}
+
+/* ============ EVENTOS ============ */
+$('tab-repasse').addEventListener('click', function () { showTab('repasse'); });
+$('tab-admin').addEventListener('click', function () { showTab('admin'); });
+$('btn-execute').addEventListener('click', executeSplit);
+$('valor-total').addEventListener('input', function () {
+  $('valor-cents').textContent = '= ' + parseBRL($('valor-total').value).toLocaleString('pt-BR') + ' centavos';
+});
+$('btn-draft').addEventListener('click', newDraft);
+$('btn-save').addEventListener('click', saveDraft);
+$('btn-submit').addEventListener('click', submitDraft);
+$('btn-approve').addEventListener('click', approveDraft);
+$('btn-publish').addEventListener('click', open2FA);
+$('btn-sim').addEventListener('click', renderImpact);
+$('sim-valor').addEventListener('change', renderImpact);
+$('btn-totp-confirm').addEventListener('click', confirm2FA);
+$('btn-totp-cancel').addEventListener('click', close2FA);
+$('totp-input').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') confirm2FA();
+  if (e.key === 'Escape') close2FA();
+});
+$('modal-2fa').addEventListener('click', function (e) { if (e.target === $('modal-2fa')) close2FA(); });
+window.addEventListener('hashchange', function () { showTab(window.location.hash === '#admin' ? 'admin' : 'repasse'); });
+
+/* ============ MATRIX RAIN ============ */
+(function matrixRain() {
+  var canvas = $('matrix-canvas'); if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var chars = '01アイウエオカキクケコサシスセソタチツテト<>[]{}/\\|=+*#';
+  var fontSize = 14, columns = 0, drops = [];
+  function resize() {
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    columns = Math.max(1, Math.floor(canvas.width / fontSize));
+    drops = Array(columns).fill(1);
+  }
+  resize(); window.addEventListener('resize', resize);
+  setInterval(function () {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ctx.fillStyle = 'rgba(0, 4, 1, 0.08)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#00ff41';
+    ctx.font = fontSize + 'px "Share Tech Mono", monospace';
+    for (var i = 0; i < drops.length; i++) {
+      ctx.fillText(chars[Math.floor(Math.random() * chars.length)], i * fontSize, drops[i] * fontSize);
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.972) drops[i] = 0;
+      drops[i] += 1;
+    }
+  }, 50);
+})();
+
+boot();
+</script>
+</body>
+</html>
