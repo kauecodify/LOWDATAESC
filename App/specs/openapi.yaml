@@ -1,0 +1,441 @@
+openapi: 3.1.0
+info:
+  title: LOWDATAESC · Split Repasse API
+  version: 2.0.0
+  description: >
+    API de repasse entre deputados com split em tempo real e auditoria encadeada
+    SHA-256. Aritmetica monetaria exclusivamente em centavos inteiros e basis
+    points (bp); nunca float. Endpoint WebSocket: /v2/ws (contrato em docs/ws-contract.md).
+servers:
+  - url: /v2
+security:
+  - bearerAuth: []
+paths:
+  /deputados:
+    get:
+      summary: Lista deputados com saldo e status de auditoria
+      security: []
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Deputado' }
+
+  /split/execute:
+    post:
+      summary: Executa repasse entre deputados selecionados
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SplitExecuteRequest' }
+      responses:
+        '200':
+          description: Repasse executado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitExecuteResponse' }
+        '409':
+          description: Operação em curso (READ_ONLY)
+        '422':
+          description: Validação falhou (soma, whitelist, mínimo escrow)
+
+  /ledger:
+    get:
+      summary: Últimos eventos do ledger
+      security: []
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, maximum: 200 }
+      responses:
+        '200':
+          description: Ledger
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LedgerEvent' }
+
+  /health:
+    get:
+      summary: Liveness e estado READ_ONLY
+      security: []
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  readOnly: { type: boolean }
+
+  /admin/split-config/current:
+    get:
+      summary: Config publicada atual
+      responses:
+        '200':
+          description: Config ou null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+
+  /admin/split-config/draft:
+    post:
+      summary: Cria rascunho a partir da config atual
+      responses:
+        '201':
+          description: Rascunho criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+
+  /admin/split-config/draft/{configId}:
+    patch:
+      summary: Edita rascunho (percentual de deputado ou carteira)
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftPatch' }
+      responses:
+        '200':
+          description: Rascunho atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+        '409':
+          description: READ_ONLY ativo
+        '422':
+          description: Guardrail violado (ESCROW_MINIMO, RETENCAO_MINIMA, BP_INVALIDO, STATUS_INVALID)
+
+  /admin/split-config/{configId}/submit:
+    post:
+      summary: Envia rascunho para aprovação (timeout 24h = auto-rejeição)
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string }
+      responses:
+        '202':
+          description: PENDING_APPROVAL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+
+  /admin/split-config/{configId}/approve:
+    post:
+      summary: Segunda assinatura (obrigatória se ±5 p.p. ou auto-edição do presidente)
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approverId]
+              properties:
+                approverId: { type: string }
+                signature: { type: string }
+      responses:
+        '200':
+          description: Aprovada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+        '403':
+          description: Approver igual ao criador (SEGUNDA_ASSINATURA)
+
+  /admin/split-config/{configId}/publish:
+    post:
+      summary: Publica config em produção (exige 2FA TOTP)
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [totp]
+              properties:
+                totp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Publicada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+        '403':
+          description: TOTP inválido (TOTP_INVALIDO) ou segunda assinatura ausente (SEGUNDA_ASSINATURA)
+
+  /admin/split-config/{configId}/simulate:
+    post:
+      summary: Simula impacto com valor hipotético
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [valorTotalCents]
+              properties:
+                valorTotalCents: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Simulação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimulateResponse' }
+
+  /admin/split-config/{configId}/diff:
+    get:
+      summary: Diff vs versão anterior publicada
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Diff
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiffResponse' }
+
+  /admin/split-audit:
+    get:
+      summary: Timeline de auditoria encadeada
+      parameters:
+        - in: query
+          name: configId
+          schema: { type: string }
+      responses:
+        '200':
+          description: Entradas de auditoria (mais recentes primeiro)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditEntry' }
+
+  /admin/status:
+    get:
+      summary: Estado operacional (READ_ONLY e transações pendentes)
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  readOnly: { type: boolean }
+                  pendingTxIds:
+                    type: array
+                    items: { type: string }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+
+  schemas:
+    Deputado:
+      type: object
+      required: [id, nome, partido, uf, saldoCents, auditStatus]
+      properties:
+        id:          { type: string, format: uuid }
+        nome:        { type: string }
+        partido:     { type: string }
+        uf:          { type: string, minLength: 2, maxLength: 2 }
+        saldoCents:  { type: integer, minimum: 0 }
+        auditStatus: { type: string, enum: [ok, pending, fail] }
+        ultimoRepasse:
+          type: object
+          nullable: true
+          properties:
+            valorCents: { type: integer }
+            at:         { type: string, format: date-time }
+
+    SplitExecuteRequest:
+      type: object
+      required: [valorTotalCents, deputadosIds]
+      properties:
+        valorTotalCents: { type: integer, minimum: 1 }
+        deputadosIds:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
+        splitMode:
+          type: string
+          enum: [equal, percentual, custom]
+          default: percentual
+        customWeightsBp:
+          type: object
+          additionalProperties: { type: integer, minimum: 0, maximum: 10000 }
+          description: Usado quando splitMode=custom
+
+    SplitExecuteResponse:
+      type: object
+      required: [txId, allocations, hash]
+      properties:
+        txId: { type: string, format: uuid }
+        hash: { type: string }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [deputadoId, brutoCents, liquidoCents, retencaoCents, escrowCents, taxCents, hash]
+            properties:
+              deputadoId:    { type: string, format: uuid }
+              brutoCents:    { type: integer }
+              liquidoCents:  { type: integer }
+              retencaoCents: { type: integer }
+              escrowCents:   { type: integer }
+              taxCents:      { type: integer }
+              hash:          { type: string }
+
+    LedgerEvent:
+      type: object
+      required: [id, txId, deputadoId, brutoCents, liquidoCents, hash, status, createdAt]
+      properties:
+        id:            { type: integer }
+        txId:          { type: string, format: uuid }
+        deputadoId:    { type: string, format: uuid }
+        deputadoNome:  { type: string }
+        brutoCents:    { type: integer }
+        liquidoCents:  { type: integer }
+        retencaoCents: { type: integer }
+        escrowCents:   { type: integer }
+        taxCents:      { type: integer }
+        hash:          { type: string }
+        status:        { type: string, enum: [pending, ok, fail] }
+        createdAt:     { type: string, format: date-time }
+
+    SplitConfig:
+      type: object
+      required: [id, version, status, deputados, hash]
+      properties:
+        id:           { type: string, format: uuid }
+        version:      { type: string }
+        status:       { type: string, enum: [DRAFT, PENDING_APPROVAL, PUBLISHED, REJECTED] }
+        createdBy:    { type: string }
+        approvedBy:   { type: string, nullable: true }
+        createdAt:    { type: string, format: date-time }
+        publishedAt:  { type: string, format: date-time, nullable: true }
+        previousHash: { type: string, nullable: true }
+        hash:         { type: string }
+        signature:    { type: string, nullable: true }
+        submittedAt:  { type: string, format: date-time, nullable: true }
+        selfEditedBp: { type: boolean }
+        deputados:
+          type: array
+          items:
+            type: object
+            required: [deputadoId, percentualBp, carteiras]
+            properties:
+              deputadoId:   { type: string, format: uuid }
+              percentualBp: { type: integer, minimum: 0, maximum: 10000 }
+              carteiras:
+                type: array
+                items:
+                  type: object
+                  required: [tipo, percentualBp]
+                  properties:
+                    tipo:         { type: string, enum: [LIQUIDA, RETENCAO, ESCROW, FUNDO_PARTIDARIO, TAXA, CUSTOM] }
+                    carteiraId:   { type: string, nullable: true }
+                    percentualBp: { type: integer, minimum: 0, maximum: 10000 }
+                    minBp:        { type: integer, default: 0 }
+
+    DraftPatch:
+      oneOf:
+        - type: object
+          required: [deputadoId, percentualBp]
+          properties:
+            deputadoId:   { type: string }
+            percentualBp: { type: integer, minimum: 0, maximum: 10000 }
+        - type: object
+          required: [deputadoId, carteiraTipo, carteiraPercentualBp]
+          properties:
+            deputadoId:            { type: string }
+            carteiraTipo:          { type: string, enum: [LIQUIDA, RETENCAO, ESCROW, FUNDO_PARTIDARIO, TAXA, CUSTOM] }
+            carteiraPercentualBp:  { type: integer, minimum: 0, maximum: 10000 }
+
+    SimulateResponse:
+      type: object
+      required: [valorTotalCents, porDeputado, porCarteira]
+      properties:
+        valorTotalCents: { type: integer }
+        porDeputado:
+          type: array
+          items:
+            type: object
+            properties:
+              deputadoId: { type: string }
+              valorCents: { type: integer }
+              deltaCents: { type: integer, description: vs versão publicada }
+        porCarteira:
+          type: array
+          items:
+            type: object
+            properties:
+              deputadoId:   { type: string }
+              carteiraTipo: { type: string }
+              valorCents:   { type: integer }
+
+    DiffResponse:
+      type: object
+      required: [fromVersion, toVersion, changes]
+      properties:
+        fromVersion: { type: string }
+        toVersion:   { type: string }
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              deputadoId: { type: string }
+              field:      { type: string }
+              from:       { type: string }
+              to:         { type: string }
+              deltaBp:    { type: integer }
+              kind:       { type: string, enum: [added, removed, changed] }
+
+    AuditEntry:
+      type: object
+      required: [id, action, at, hash]
+      properties:
+        id:        { type: integer }
+        configId:  { type: string, nullable: true }
+        actorId:   { type: string }
+        action:    { type: string, enum: [CREATE_DRAFT, EDIT, SUBMIT, APPROVE, PUBLISH, REJECT, DENY] }
+        field:     { type: string, nullable: true }
+        fromValue: { type: string, nullable: true }
+        toValue:   { type: string, nullable: true }
+        at:        { type: string, format: date-time }
+        hash:      { type: string }
+        prevHash:  { type: string, nullable: true }

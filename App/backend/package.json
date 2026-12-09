@@ -1,0 +1,30 @@
+{
+  "name": "@lowdataesc/split-repasse-backend",
+  "version": "2.0.0",
+  "private": true,
+  "description": "LOWDATAESC Split Repasse API v2 - REST + WebSocket + auditoria encadeada",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "ts-node src/index.ts",
+    "start": "ts-node src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "ts-node tests/run-all.ts",
+    "test:money": "ts-node tests/money.test.ts",
+    "test:hash": "ts-node tests/hash.test.ts",
+    "test:guardrails": "ts-node tests/guardrails.test.ts",
+    "test:totp": "ts-node tests/totp.test.ts",
+    "test:api": "ts-node tests/api.test.ts",
+    "migrate": "ts-node src/migrate.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.0.0",
+    "@types/pg": "8.23.1",
+    "@types/ws": "^8.18.2",
+    "ts-node": "10.9.2",
+    "typescript": "5.8.3"
+  }
+}
