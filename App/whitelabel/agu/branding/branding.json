@@ -1,0 +1,16 @@
+{
+  "brandName": "AGU",
+  "displayName": "Advocacia-Geral da União",
+  "systemName": "Sistema de Simulação de Repasse",
+  "logoUrl": "/branding/logo-agu.svg",
+  "colors": {
+    "primary": "#1351B4",
+    "secondary": "#FFCD07",
+    "deep": "#0C326F"
+  },
+  "disclaimer": "Esta é uma SIMULAÇÃO da Advocacia-Geral da União. Nenhum valor é movimentado. Dados fictícios para fins de demonstração técnica.",
+  "environment": "SIMULATION",
+  "footer": "Advocacia-Geral da União · Sistema de Simulação de Repasse · v2.0 · Ambiente Não-Produtivo",
+  "watermark": "AGU · SIMULAÇÃO",
+  "badge": "SIMULAÇÃO"
+}

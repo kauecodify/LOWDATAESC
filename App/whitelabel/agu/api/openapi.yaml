@@ -1,0 +1,436 @@
+openapi: 3.1.0
+info:
+  title: AGU Whitelabel · Simulação de Repasse R$ 100 Bilhões
+  version: 2.0.0
+  description: |
+    Simulação de repasse entre 513 deputados, 81 senadores e a corte
+    (STF ou tribunais superiores). Pool total: R$ 100.000.000.000,00.
+    Whitelabel AGU sobre estética Matrix 2077.
+    NENHUM VALOR É MOVIMENTADO — ambiente de simulação.
+servers:
+  - url: https://sim-repasse.agu.example/api/v2
+security:
+  - bearerAuth: []
+
+paths:
+  /entidades:
+    get:
+      summary: Lista entidades (deputados, senadores, corte)
+      security: []
+      parameters:
+        - in: query
+          name: tipo
+          schema: { type: string, enum: [DEPUTADO, SENADOR, MINISTRO] }
+        - in: query
+          name: tribunal
+          schema: { type: string, enum: [STF, STJ, TST, TSE, STM, CNJ, CNMP, TCU] }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, default: 100, maximum: 500 }
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, items]
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Entidade' }
+
+  /simulacao/executar:
+    post:
+      summary: Executa simulação de repasse de até R$ 100B
+      description: |
+        Retorna imediatamente com txId e status=processing.
+        Resultados chegam via WebSocket (split_chunk / split_completed).
+        SLA: p95 < 500ms para 605 entidades, p95 < 1.5s para 728.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimulacaoRequest' }
+      responses:
+        '202':
+          description: Aceita, processando
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimulacaoAccepted' }
+        '409':
+          description: Operação em curso (READ_ONLY)
+        '422':
+          description: Validação falhou
+
+  /simulacao/{txId}:
+    get:
+      summary: Estado atual da simulação
+      security: []
+      parameters:
+        - in: path
+          name: txId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Estado do lote
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimulacaoStatus' }
+
+  /simulacao/{txId}/ledger:
+    get:
+      summary: Ledger completo da simulação
+      security: []
+      parameters:
+        - in: path
+          name: txId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 100, maximum: 1000 }
+        - in: query
+          name: offset
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Pernas do ledger
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LedgerEvent' }
+
+  /admin/split-config/current:
+    get:
+      summary: Config publicada atual
+      responses:
+        '200':
+          description: Config
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+
+  /admin/split-config/draft:
+    post:
+      summary: Cria rascunho
+      responses:
+        '201':
+          description: Rascunho criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+
+  /admin/split-config/draft/{configId}:
+    patch:
+      summary: Edita rascunho (bp por entidade ou carteira)
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftPatch' }
+      responses:
+        '200':
+          description: Rascunho atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+        '422':
+          description: Soma difere de 100% ou regra violada
+
+  /admin/split-config/{configId}/publish:
+    post:
+      summary: Publica (2FA obrigatório; 2ª assinatura se variação de ±5 p.p.)
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [totp]
+              properties:
+                totp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Publicada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitConfig' }
+        '403':
+          description: 2FA inválido ou sem 2ª assinatura
+
+  /admin/split-config/{configId}/simulate:
+    post:
+      summary: Simula impacto com valor hipotético
+      parameters:
+        - in: path
+          name: configId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [valorTotalCents]
+              properties:
+                valorTotalCents: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Simulação de impacto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimulateResponse' }
+
+  /admin/split-audit:
+    get:
+      summary: Timeline de auditoria
+      responses:
+        '200':
+          description: Entradas de auditoria
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditEntry' }
+
+  /whitelabel/branding:
+    get:
+      summary: Configuração de branding (AGU)
+      description: |
+        Retorna logomark SVG, cores, nome institucional e disclaimer obrigatório.
+        O frontend carrega este endpoint antes de renderizar.
+      security: []
+      responses:
+        '200':
+          description: Branding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branding' }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  schemas:
+
+    Entidade:
+      type: object
+      required: [id, tipo, nome, saldoCents, auditStatus]
+      properties:
+        id:         { type: string, format: uuid }
+        tipo:       { type: string, enum: [DEPUTADO, SENADOR, MINISTRO] }
+        nome:       { type: string }
+        partido:    { type: string, nullable: true }
+        uf:         { type: string, nullable: true, minLength: 2, maxLength: 2 }
+        tribunal:   { type: string, nullable: true, enum: [STF, STJ, TST, TSE, STM, CNJ, CNMP, TCU] }
+        cargo:      { type: string, nullable: true }
+        saldoCents: { type: integer, minimum: 0 }
+        auditStatus:{ type: string, enum: [ok, pending, fail] }
+
+    SimulacaoRequest:
+      type: object
+      required: [valorTotalCents, escopo]
+      properties:
+        valorTotalCents:
+          type: integer
+          minimum: 1
+          maximum: 10000000000000
+          description: Default da simulação = 10000000000000 (R$ 100B)
+          default: 10000000000000
+        escopo:
+          type: string
+          enum: [COMPLETO, SO_DEPUTADOS, SO_SENADORES, SO_CORTE_STF, SO_CORTE_SUPERIORES]
+          description: |
+            COMPLETO = 513 + 81 + 134 = 728
+            SO_DEPUTADOS = 513
+            SO_SENADORES = 81
+            SO_CORTE_STF = 11
+            SO_CORTE_SUPERIORES = 134
+        splitMode:
+          type: string
+          enum: [equal, percentual, custom]
+          default: equal
+        customWeightsBp:
+          type: object
+          additionalProperties: { type: integer, minimum: 0, maximum: 10000 }
+          description: Só quando splitMode=custom. Chaves = UUIDs de entidade.
+        chunkSize:
+          type: integer
+          default: 100
+          minimum: 25
+          maximum: 250
+          description: Entidades por evento WebSocket.
+
+    SimulacaoAccepted:
+      type: object
+      required: [txId, status, totalEntidades]
+      properties:
+        txId:            { type: string, format: uuid }
+        status:          { type: string, enum: [processing] }
+        totalEntidades:  { type: integer }
+        estimatedMs:     { type: integer, description: Estimativa de conclusão em ms }
+
+    SimulacaoStatus:
+      type: object
+      required: [txId, status, totalEntidades, processadas]
+      properties:
+        txId:            { type: string, format: uuid }
+        status:          { type: string, enum: [processing, completed, failed] }
+        totalEntidades:  { type: integer }
+        processadas:     { type: integer }
+        hashRaiz:        { type: string, nullable: true }
+        elapsedMs:       { type: integer, nullable: true }
+        valorTotalCents: { type: integer }
+        distribuicao:
+          type: object
+          nullable: true
+          properties:
+            liquidoCents:  { type: integer }
+            retencaoCents: { type: integer }
+            escrowCents:   { type: integer }
+            taxCents:      { type: integer }
+
+    LedgerEvent:
+      type: object
+      required: [id, txId, entidadeId, entidadeNome, brutoCents, liquidoCents, hash, status]
+      properties:
+        id:            { type: integer }
+        txId:          { type: string, format: uuid }
+        entidadeId:    { type: string, format: uuid }
+        entidadeNome:  { type: string }
+        entidadeTipo:  { type: string, enum: [DEPUTADO, SENADOR, MINISTRO] }
+        brutoCents:    { type: integer }
+        liquidoCents:  { type: integer }
+        retencaoCents: { type: integer }
+        escrowCents:   { type: integer }
+        taxaCents:     { type: integer }
+        hash:          { type: string }
+        prevHash:      { type: string, nullable: true }
+        status:        { type: string, enum: [pending, ok, fail] }
+        createdAt:     { type: string, format: date-time }
+
+    SplitConfig:
+      type: object
+      required: [id, version, status, entidades, hash]
+      properties:
+        id:           { type: string, format: uuid }
+        version:      { type: string }
+        status:       { type: string, enum: [DRAFT, PENDING_APPROVAL, PUBLISHED, REJECTED] }
+        createdAt:    { type: string, format: date-time }
+        publishedAt:  { type: string, format: date-time, nullable: true }
+        previousHash: { type: string, nullable: true }
+        hash:         { type: string }
+        signature:    { type: string, nullable: true }
+        entidades:
+          type: array
+          items:
+            type: object
+            required: [entidadeId, percentualBp, carteiras]
+            properties:
+              entidadeId:   { type: string, format: uuid }
+              percentualBp: { type: integer, minimum: 0, maximum: 10000 }
+              carteiras:
+                type: array
+                items:
+                  type: object
+                  required: [tipo, percentualBp]
+                  properties:
+                    tipo:         { type: string, enum: [LIQUIDA, RETENCAO, ESCROW, TAXA, CUSTOM] }
+                    carteiraId:   { type: string, nullable: true }
+                    percentualBp: { type: integer, minimum: 0, maximum: 10000 }
+                    minBp:        { type: integer, default: 0 }
+
+    DraftPatch:
+      type: object
+      oneOf:
+        - type: object
+          required: [entidadeId, percentualBp]
+          properties:
+            entidadeId:   { type: string, format: uuid }
+            percentualBp: { type: integer, minimum: 0, maximum: 10000 }
+        - type: object
+          required: [entidadeId, carteiraTipo, percentualBp]
+          properties:
+            entidadeId:     { type: string, format: uuid }
+            carteiraTipo:   { type: string, enum: [LIQUIDA, RETENCAO, ESCROW, TAXA, CUSTOM] }
+            percentualBp:   { type: integer, minimum: 0, maximum: 10000 }
+
+    SimulateResponse:
+      type: object
+      required: [valorTotalCents]
+      properties:
+        valorTotalCents: { type: integer }
+        porEntidade:
+          type: array
+          items:
+            type: object
+            properties:
+              entidadeId: { type: string, format: uuid }
+              valorCents: { type: integer }
+              deltaCents: { type: integer, description: vs versão publicada }
+        porTipo:
+          type: object
+          properties:
+            deputadosCents: { type: integer }
+            senadoresCents: { type: integer }
+            corteCents:     { type: integer }
+
+    AuditEntry:
+      type: object
+      required: [id, action, at, hash]
+      properties:
+        id:        { type: integer }
+        configId:  { type: string, format: uuid }
+        actorId:   { type: string, format: uuid }
+        action:    { type: string, enum: [CREATE_DRAFT, EDIT, SUBMIT, APPROVE, PUBLISH, REJECT, DENY, SIMULATE_EXECUTED] }
+        field:     { type: string, nullable: true }
+        fromValue: { type: string, nullable: true }
+        toValue:   { type: string, nullable: true }
+        at:        { type: string, format: date-time }
+        hash:      { type: string }
+        prevHash:  { type: string, nullable: true }
+
+    Distribuicao:
+      type: object
+      required: [liquidoCents, retencaoCents, escrowCents, taxCents]
+      properties:
+        liquidoCents:  { type: integer }
+        retencaoCents: { type: integer }
+        escrowCents:   { type: integer }
+        taxCents:      { type: integer }
+
+    Branding:
+      type: object
+      required: [brandName, logoUrl, colors, disclaimer]
+      properties:
+        brandName: { type: string, enum: [AGU] }
+        logoUrl:   { type: string, description: URL do SVG logomark AGU }
+        colors:
+          type: object
+          properties:
+            primary:   { type: string, default: '#1351B4' }
+            secondary: { type: string, default: '#FFCD07' }
+            deep:      { type: string, default: '#0C326F' }
+        disclaimer:
+          type: string
+          default: 'Esta é uma SIMULAÇÃO da Advocacia-Geral da União. Nenhum valor é movimentado.'
+        environment: { type: string, enum: [SIMULATION], default: SIMULATION }
